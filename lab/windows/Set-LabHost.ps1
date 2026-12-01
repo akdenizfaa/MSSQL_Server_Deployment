@@ -51,9 +51,18 @@ Write-Host "IP $IPAddress/$PrefixLength gw $Gateway dns $($DnsServer -join ',')"
 Set-NetConnectionProfile -InterfaceIndex $if -NetworkCategory Private -ErrorAction SilentlyContinue
 
 if ($JoinDomain) {
-    if (-not (Resolve-DnsName -Name $JoinDomain -Type SOA -ErrorAction SilentlyContinue)) {
+    # Right after the IP change the adapter needs a few seconds before DNS answers;
+    # query the DC explicitly and retry for up to 60 seconds.
+    $resolved = $false
+    for ($i = 1; $i -le 12 -and -not $resolved; $i++) {
+        Clear-DnsClientCache
+        $resolved = [bool](Resolve-DnsName -Name $JoinDomain -Type SOA -Server $DnsServer[0].IPAddressToString -ErrorAction SilentlyContinue)
+        if (-not $resolved) { Write-Host "Waiting for DNS ($i/12)..."; Start-Sleep -Seconds 5 }
+    }
+    if (-not $resolved) {
         throw "Cannot resolve domain '$JoinDomain' via DNS $($DnsServer -join ','). Is the DC running?"
     }
+    Write-Host "Domain $JoinDomain resolves via $($DnsServer[0])"
     Write-Host ''
     Write-Host "Domain join: enter LAB\Administrator credentials in the dialog/prompt." -ForegroundColor Yellow
     $cred = Get-Credential -Message "Credentials to join $JoinDomain (e.g. LAB\Administrator)"
