@@ -44,8 +44,10 @@ PKGS="krb5-libs krb5-workstation krb5-devel gcc python3-devel git python3-pip"
 for p in ${PKGS}; do rpm -q "$p" >/dev/null 2>&1 || missing="$missing $p"; done
 if [ -n "${missing}" ]; then
   echo "  missing:${missing}"
-  sudo dnf install -y ${missing} >/dev/null 2>&1 \
-    || echo "  WARN: dnf install failed (RHEL subscription / repo access?). Continuing."
+  if ! dnf_out="$(sudo dnf install -y ${missing} 2>&1)"; then
+    echo "  WARN: dnf install failed (RHEL subscription / repo access?). Last lines:"
+    printf '%s\n' "${dnf_out}" | tail -n 6 | sed 's/^/    /'
+  fi
 fi
 for p in ${PKGS}; do
   rpm -q "$p" >/dev/null 2>&1 && echo "  ok      $p" || echo "  MISSING $p"
