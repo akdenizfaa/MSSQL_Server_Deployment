@@ -27,14 +27,33 @@ if ! command -v ansible >/dev/null; then
   echo "ansible not found in PATH. Install ansible-core first (sudo dnf install ansible-core)."; exit 1
 fi
 ansible --version | head -n 1
-# The Python interpreter Ansible itself runs on (pywinrm must be importable there)
-ANSIBLE_PY="$(ansible --version | sed -n 's/.*python version = .*\[\(.*\)\].*/\1/p' | head -n 1)"
+# The Python interpreter Ansible itself runs on (pywinrm must be importable there).
+# Most reliable source: the shebang of the ansible executable (e.g. "#!/usr/bin/python3.12 -s").
+ANSIBLE_PY="$(head -n 1 "$(command -v ansible)" | sed -n 's|^#! *\([^ ]*\).*|\1|p')"
+case "${ANSIBLE_PY}" in */env) ANSIBLE_PY="$(command -v python3)";; esac
 ANSIBLE_PY="${ANSIBLE_PY:-/usr/bin/python3}"
-echo "ansible python: ${ANSIBLE_PY}"
+echo "ansible python: ${ANSIBLE_PY} ($("${ANSIBLE_PY}" -V 2>&1))"
 
-say "2/6 OS packages (sudo)"
-sudo dnf install -y krb5-workstation git python3-pip >/dev/null
-rpm -q krb5-workstation git | sed 's/^/  /'
+say "2/6 OS packages"
+# Only install what is missing. A RHEL host without a valid subscription cannot reach the
+# Red Hat CDN (HTTP 403); in that case continue with what is installed.
+missing=""
+for p in krb5-libs krb5-workstation git python3-pip; do rpm -q "$p" >/dev/null 2>&1 || missing="$missing $p"; done
+if [ -n "${missing}" ]; then
+  echo "  missing:${missing}"
+  sudo dnf install -y ${missing} >/dev/null 2>&1 \
+    || echo "  WARN: dnf install failed (RHEL subscription / repo access?). Continuing."
+fi
+for p in krb5-libs krb5-workstation git python3-pip; do
+  rpm -q "$p" >/dev/null 2>&1 && echo "  ok      $p" || echo "  MISSING $p"
+done
+rpm -q krb5-libs >/dev/null 2>&1 || { echo "krb5-libs is required for Kerberos. Aborting."; exit 1; }
+if ! "${ANSIBLE_PY}" -m pip --version >/dev/null 2>&1; then
+  echo "  pip not available for ${ANSIBLE_PY}; trying ensurepip"
+  "${ANSIBLE_PY}" -m ensurepip --user >/dev/null 2>&1 \
+    || { echo "No pip for ${ANSIBLE_PY}. Install python3-pip (needs repo access). Aborting."; exit 1; }
+fi
+# kinit/klist (krb5-workstation) are only diagnostics; pywinrm uses the krb5 library directly.
 
 say "3/6 pywinrm[kerberos] for ${ANSIBLE_PY}"
 if "${ANSIBLE_PY}" -c 'import winrm, spnego, krb5' 2>/dev/null; then
