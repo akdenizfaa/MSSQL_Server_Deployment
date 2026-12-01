@@ -21,7 +21,7 @@ images:
 dependencies:
   galaxy: collections/requirements.yml
   python: requirements.txt
-  # krb5-devel / gcc / python3-devel: pywinrm[kerberos] (pykrb5/gssapi) derlemesi için.
+  # krb5-devel / gcc / python3-devel: pywinrm[kerberos] -> pykerberos derlemesi için (Linux wheel yok).
   # RHEL repo'ları build host'un aboneliği üzerinden erişilebilir olmalı.
   system:
     - krb5-workstation [platform:rpm]

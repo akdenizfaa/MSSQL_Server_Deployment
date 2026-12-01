@@ -5,7 +5,7 @@
 Kerberos ile WinRM için EE içinde şunlar olmalıdır:
 
 - `ansible.windows` collection'ı
-- `pywinrm` ve Kerberos desteği (`pyspnego` + krb5 binding)
+- `pywinrm` ve Kerberos desteği (`pykerberos`; ansible-core winrm eklentisi `import kerberos` arar)
 - Kerberos istemci kütüphaneleri (`krb5-workstation` / `krb5-libs`)
 
 **Önce hazır image'ı kontrol edin.** Red Hat'in `ee-supported` image'ı bunları zaten içeriyorsa custom build gerekmez:
@@ -13,8 +13,7 @@ Kerberos ile WinRM için EE içinde şunlar olmalıdır:
 ```bash
 podman run --rm registry.redhat.io/ansible-automation-platform-26/ee-supported-rhel9:latest \
   bash -c "ansible-galaxy collection list ansible.windows; \
-           python3 -c 'import winrm, spnego; print(\"pywinrm\", winrm.__version__ if hasattr(winrm, \"__version__\") else \"ok\")'; \
-           python3 -c 'import krb5' && echo krb5-binding-ok; which kinit"
+           python3 -c 'import winrm, kerberos' && echo winrm-kerberos-ok; which kinit"
 ```
 
 Bu çıktıda collection listelenmiyor, `import` hata veriyor veya `kinit` bulunamıyorsa repo'daki `execution-environment.yml` ile custom EE build edin:

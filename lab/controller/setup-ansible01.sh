@@ -38,8 +38,7 @@ say "2/6 OS packages"
 # Only install what is missing. A RHEL host without a valid subscription cannot reach the
 # Red Hat CDN (HTTP 403); in that case continue with what is installed.
 missing=""
-# gcc / krb5-devel / python3-devel: Linux has no prebuilt wheels for the Python Kerberos
-# bindings (gssapi, krb5), pip compiles them.
+# gcc / krb5-devel / python3-devel: Linux has no prebuilt wheel for pykerberos; pip compiles it.
 PKGS="krb5-libs krb5-workstation krb5-devel gcc python3-devel git python3-pip"
 for p in ${PKGS}; do rpm -q "$p" >/dev/null 2>&1 || missing="$missing $p"; done
 if [ -n "${missing}" ]; then
@@ -55,7 +54,7 @@ done
 for p in krb5-libs krb5-workstation; do
   rpm -q "$p" >/dev/null 2>&1 || { echo "$p is required (kinit is used by Ansible's managed Kerberos mode). Aborting."; exit 1; }
 done
-if ! "${ANSIBLE_PY}" -c 'import gssapi' 2>/dev/null; then
+if ! "${ANSIBLE_PY}" -c 'import kerberos' 2>/dev/null; then
   for p in gcc krb5-devel python3-devel; do
     rpm -q "$p" >/dev/null 2>&1 || { echo "$p is required to build the Kerberos Python bindings. Aborting."; exit 1; }
   done
@@ -67,16 +66,17 @@ if ! "${ANSIBLE_PY}" -m pip --version >/dev/null 2>&1; then
 fi
 
 say "3/6 pywinrm[kerberos] for ${ANSIBLE_PY}"
-if "${ANSIBLE_PY}" -c 'import winrm, spnego, krb5' 2>/dev/null; then
+if "${ANSIBLE_PY}" -c 'import winrm, kerberos' 2>/dev/null; then
   echo "already present"
 else
   # --user: do not touch system site-packages owned by RPMs
-  # >=0.5.0: the kerberos extra uses pyspnego (gssapi/krb5); 0.4.x pulls pykerberos.
+  # The kerberos extra installs pykerberos (module 'kerberos'), which ansible-core's winrm
+  # connection plugin imports to enable the kerberos transport. It is compiled from source.
   "${ANSIBLE_PY}" -m pip install --user --quiet 'pywinrm[kerberos]>=0.5.0'
 fi
 "${ANSIBLE_PY}" - <<'PY'
-import winrm, spnego, krb5
-print("  pywinrm", getattr(winrm, "__version__", "ok"), "| pyspnego", spnego.__version__ if hasattr(spnego, "__version__") else "ok", "| krb5 ok")
+import importlib.metadata as md, winrm, kerberos
+print("  pywinrm", md.version("pywinrm"), "| pykerberos", md.version("pykerberos"), "| import kerberos ok")
 PY
 
 say "4/6 Kerberos realm ${REALM} (sudo, /etc/krb5.conf.d/lab-internal.conf)"
