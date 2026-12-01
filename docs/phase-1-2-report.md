@@ -1,7 +1,7 @@
 # PHASE 1 + 2 – Bağlantı katmanı ve Precheck (Revizyon 2)
 
 **Tarih:** 2026-11-01
-**Durum:** Kod yazıldı, mock testlerden geçti. Gerçek DEV sunucusunda çalıştırılmadı. **Onay bekleniyor (PR #1).**
+**Durum:** Mock testlerden ve **gerçek lab ortamında** (VMware, Kerberos) geçti. **Onay bekleniyor (PR #1).**
 
 ## 0. Revizyon 2 – ne değişti
 
@@ -105,8 +105,32 @@ Not: Microsoft SQL 2019/2022'yi Windows Server 2016'da da destekliyor. WS2016 pr
 
 Mock testi bir mantık hatası yakaladı ve düzeltildi: aynı adla farklı sürüm kuruluyken port "hedef instance'a ait" diye INFO raporlanıyordu. Artık sadece aynı major sürümde INFO.
 
-**Test edilmeyen:** Gerçek Windows + gerçek Kerberos + AAP. Bunun için IR-12 gerekli.
 Tekrar çalıştırmak için: `tests/run_mock_tests.sh`.
+
+### 6.1 Gerçek lab testi (2026-12-01, `docs/lab-environment.md`)
+
+Ortam: ansible01 (RHEL 10.2, ansible-core 2.16.16, pywinrm 0.5.0 + pykerberos) → SQLTSTN01
+(WS2022 Standard Eval build 20348, domain `lab.internal`), WinRM HTTP 5985 + Kerberos.
+
+| Playbook | Sonuç | Detay |
+|---|---|---|
+| `00_connectivity_check` | **PASSED** (PASS=8, INFO=2, SKIPPED=1) | CN-005 **Kerberos** doğrulandı; CN-003 HTTP (lab'da HTTPS listener yok, INFO); CN-009 saat farkı 2 sn; CN-011 medya tanımsız (IR-1) |
+| `01_precheck -e sql_version=2025` | **PASSED** (PASS=20, INFO=2) | D/L/T: NTFS, 64 KB, yerel sabit disk; pending reboot yok; MSSQLSERVER kurulu değil; 1433 boş. `changed=0` |
+| İlk deneme (controller hazır değilken) | Beklendiği gibi **FAILED** | CN-002 (DNS çözülemedi) yakalandı; `rescue` sonrası özet + AAP artifact yayınlandı, job FAILED bitti |
+
+Gerçek testte bulunan / düzeltilen sorunlar (hepsi lab araçlarında, rol kodunda değil):
+
+| Sorun | Düzeltme |
+|---|---|
+| IP değişikliğinden hemen sonra DNS sorgusu başarısız | `Set-LabHost.ps1` 60 sn retry |
+| ansible-core 2.16 `--version` çıktısı farklı | Python yolu shebang'den okunuyor |
+| Kerberos bağımlılığı yanlış belirtilmişti (pyspnego) | Doğrusu **pykerberos** (`import kerberos`); requirements, EE ve dokümanlar düzeltildi |
+| Linux'ta pykerberos wheel yok | gcc, krb5-devel, python3-devel gerekiyor (EE tanımında zaten var) |
+
+Gözlem / takip:
+- Recap'te `ignored=1`: kapalı 5986 portu yoklamasından (`ignore_errors`). Hata değil; AAP görünümü için `failed_when: false` + açık port tespitine çevrilecek (takip maddesi).
+- SQLTSTN01 C: boş alan **7.9 GB** (eşik 6 GB) ve D/L/T **3'er GB**: precheck için yeterli, Faz 4 kurulumu için sınırda. Faz 4 öncesi disk büyütme önerilir.
+- `sql_version=2019` ve `2022` gerçek ortamda henüz çalıştırılmadı (mantık farkı mock testlerle doğrulandı).
 
 ## 7. Riskler
 
@@ -124,7 +148,7 @@ Tekrar çalıştırmak için: `tests/run_mock_tests.sh`.
 | # | Gerekli bilgi | Hangi faz |
 |---|---|---|
 | IR-13 | **AAP sürümü** (2.4 / 2.5 / 2.6), private automation hub var mı, onaylı EE image | EE build, API yolları |
-| IR-12 | Test edilebilir DEV Windows sunucusu (FQDN) | Faz 1–2 gerçek doğrulama |
+| ~~IR-12~~ | ~~DEV sunucusu~~ → **Kapandı:** lab ortamı (`docs/lab-environment.md`) | — |
 | IR-14 | Kerberos realm adı, KDC'ler DNS SRV ile mi bulunuyor | `krb5.conf` |
 | IR-1 | Medya reposu: UNC yolu, **3 sürüm için** klasör düzeni (sürüm/edition/CU), hash dosyası | Faz 3 |
 | IR-15 | Her sürüm için hedef güncelleme seviyesi politikası (ör. "en son CU" mu, kurum onaylı sabit CU mu) | Faz 3–4 |
@@ -140,5 +164,5 @@ Hedef sistemlerde değişiklik yok. Repository tarafında rollback = PR #1'i mer
 Faz 3'e (offline medya) geçmeden önce:
 1. Bu fazın onayı (PR #1 merge) — özellikle AS-2, DF-5, DF-11, DF-12
 2. IR-13 (AAP sürümü)
-3. Bir DEV sunucusunda `00_connectivity_check` ve `01_precheck` çıktısının paylaşılması (IR-12)
+3. ~~DEV sunucusunda test~~ → yapıldı (bkz. §6.1)
 4. IR-1, IR-15 ve D-1 (double-hop) kararı
