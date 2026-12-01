@@ -38,29 +38,39 @@ say "2/6 OS packages"
 # Only install what is missing. A RHEL host without a valid subscription cannot reach the
 # Red Hat CDN (HTTP 403); in that case continue with what is installed.
 missing=""
-for p in krb5-libs krb5-workstation git python3-pip; do rpm -q "$p" >/dev/null 2>&1 || missing="$missing $p"; done
+# gcc / krb5-devel / python3-devel: Linux has no prebuilt wheels for the Python Kerberos
+# bindings (gssapi, krb5), pip compiles them.
+PKGS="krb5-libs krb5-workstation krb5-devel gcc python3-devel git python3-pip"
+for p in ${PKGS}; do rpm -q "$p" >/dev/null 2>&1 || missing="$missing $p"; done
 if [ -n "${missing}" ]; then
   echo "  missing:${missing}"
   sudo dnf install -y ${missing} >/dev/null 2>&1 \
     || echo "  WARN: dnf install failed (RHEL subscription / repo access?). Continuing."
 fi
-for p in krb5-libs krb5-workstation git python3-pip; do
+for p in ${PKGS}; do
   rpm -q "$p" >/dev/null 2>&1 && echo "  ok      $p" || echo "  MISSING $p"
 done
-rpm -q krb5-libs >/dev/null 2>&1 || { echo "krb5-libs is required for Kerberos. Aborting."; exit 1; }
+for p in krb5-libs krb5-workstation; do
+  rpm -q "$p" >/dev/null 2>&1 || { echo "$p is required (kinit is used by Ansible's managed Kerberos mode). Aborting."; exit 1; }
+done
+if ! "${ANSIBLE_PY}" -c 'import gssapi' 2>/dev/null; then
+  for p in gcc krb5-devel python3-devel; do
+    rpm -q "$p" >/dev/null 2>&1 || { echo "$p is required to build the Kerberos Python bindings. Aborting."; exit 1; }
+  done
+fi
 if ! "${ANSIBLE_PY}" -m pip --version >/dev/null 2>&1; then
   echo "  pip not available for ${ANSIBLE_PY}; trying ensurepip"
   "${ANSIBLE_PY}" -m ensurepip --user >/dev/null 2>&1 \
     || { echo "No pip for ${ANSIBLE_PY}. Install python3-pip (needs repo access). Aborting."; exit 1; }
 fi
-# kinit/klist (krb5-workstation) are only diagnostics; pywinrm uses the krb5 library directly.
 
 say "3/6 pywinrm[kerberos] for ${ANSIBLE_PY}"
 if "${ANSIBLE_PY}" -c 'import winrm, spnego, krb5' 2>/dev/null; then
   echo "already present"
 else
   # --user: do not touch system site-packages owned by RPMs
-  "${ANSIBLE_PY}" -m pip install --user --quiet 'pywinrm[kerberos]>=0.4.3'
+  # >=0.5.0: the kerberos extra uses pyspnego (gssapi/krb5); 0.4.x pulls pykerberos.
+  "${ANSIBLE_PY}" -m pip install --user --quiet 'pywinrm[kerberos]>=0.5.0'
 fi
 "${ANSIBLE_PY}" - <<'PY'
 import winrm, spnego, krb5
