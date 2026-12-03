@@ -14,8 +14,8 @@
       3. Run the media download into a temporary folder under -MediaPath
       4. Rename the ISO to SQLServer<ver>-x64-ENU-Eval.iso, write SHA256 to SHA256SUMS.txt
 
-    Edition note: the Evaluation media also installs Developer edition when the Developer
-    product key is passed at setup time (decided in Phase 4).
+    Edition note: 2019 = Evaluation media, 2022 = Developer media (see $sources). Both can
+    install Developer edition with the Developer product key (decided in Phase 4).
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File D:\VMWAREs\lab\Get-SqlServerMedia.ps1
 #>
@@ -29,10 +29,13 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is very slow with the progress bar
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-# Links taken from https://www.microsoft.com/en-us/evalcenter/download-sql-server-<ver> (2026-12-03)
+# 2019: Evaluation Center link (works, 2026-12-03).
+# 2022: the Evaluation Center link (fwlink 2215202) serves an SSEI that now refuses to run
+#       ("This version of the installer is no longer supported"); the Developer SSEI on
+#       download.microsoft.com (target of aka.ms/sqlserver2022developer) is current.
 $sources = @{
-    '2019' = 'https://go.microsoft.com/fwlink/?linkid=866664&clcid=0x409&culture=en-us&country=us'
-    '2022' = 'https://go.microsoft.com/fwlink/?linkid=2215202&clcid=0x409&culture=en-us&country=us'
+    '2019' = @{ Url = 'https://go.microsoft.com/fwlink/?linkid=866664&clcid=0x409&culture=en-us&country=us'; Edition = 'Eval' }
+    '2022' = @{ Url = 'https://download.microsoft.com/download/c/c/9/cc9c6797-383c-4b24-8920-dc057c1de9d3/SQL2022-SSEI-Dev.exe'; Edition = 'Dev' }
 }
 
 if (-not (Test-Path $MediaPath)) { throw "Media folder not found: $MediaPath" }
@@ -47,15 +50,16 @@ New-Item -ItemType Directory -Path $work -Force | Out-Null
 
 foreach ($v in $Version) {
     Write-Host "`n=== SQL Server $v ===" -ForegroundColor Cyan
-    $final = Join-Path $MediaPath "SQLServer$v-x64-ENU-Eval.iso"
+    $src = $sources[$v]
+    $final = Join-Path $MediaPath "SQLServer$v-x64-ENU-$($src.Edition).iso"
     if (Test-Path $final) {
         Write-Host "Already present: $final (skipping)"
         continue
     }
 
-    $ssei = Join-Path $work "SQL$v-SSEI-Eval.exe"
-    Write-Host "Downloading installer from $($sources[$v])"
-    Invoke-WebRequest -Uri $sources[$v] -OutFile $ssei -UseBasicParsing
+    $ssei = Join-Path $work "SQL$v-SSEI-$($src.Edition).exe"
+    Write-Host "Downloading installer from $($src.Url)"
+    Invoke-WebRequest -Uri $src.Url -OutFile $ssei -UseBasicParsing
 
     $sig = Get-AuthenticodeSignature -FilePath $ssei
     $signer = $sig.SignerCertificate.Subject
