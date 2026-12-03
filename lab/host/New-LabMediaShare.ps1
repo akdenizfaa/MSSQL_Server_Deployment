@@ -41,7 +41,7 @@ try {
         Write-Host "[1] Creating local user $qualified" -ForegroundColor Cyan
         $pw = Read-Host -AsSecureString "Password for $qualified (typed by the operator, not stored)"
         New-LocalUser -Name $Account -Password $pw -PasswordNeverExpires -UserMayNotChangePassword `
-            -AccountNeverExpires -Description 'SQL lab: read-only access to SQL Server media share' | Out-Null
+            -AccountNeverExpires -Description 'SQL lab: read-only SQL media share' | Out-Null
         # Not added to any group: network logon works through "Everyone"; no interactive use intended.
     }
 
