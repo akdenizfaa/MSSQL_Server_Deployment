@@ -36,6 +36,11 @@ $sources = @{
 }
 
 if (-not (Test-Path $MediaPath)) { throw "Media folder not found: $MediaPath" }
+# Everything is also written to D:\VMWAREs\lab\logs so the run can be reviewed from file.
+$logDir = Join-Path (Split-Path $PSCommandPath) 'logs'
+New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+Start-Transcript -Path (Join-Path $logDir "Get-SqlServerMedia-$stamp.log") | Out-Null
 $sumFile = Join-Path $MediaPath 'SHA256SUMS.txt'
 $work = Join-Path $env:TEMP 'sqlmedia'
 New-Item -ItemType Directory -Path $work -Force | Out-Null
@@ -63,12 +68,28 @@ foreach ($v in $Version) {
     $tmp = Join-Path $MediaPath "_download_$v"
     New-Item -ItemType Directory -Path $tmp -Force | Out-Null
     Write-Host "Downloading ISO media (about 1-1.5 GB, several minutes)..."
-    $p = Start-Process -FilePath $ssei -Wait -PassThru -ArgumentList @(
-        '/ACTION=Download', "/MEDIAPATH=`"$tmp`"", '/MEDIATYPE=ISO', '/LANGUAGE=en-US', '/QUIET', '/HIDEPROGRESSBAR'
+    # Some SSEI builds reject optional switches; try the full set first, then the minimal set.
+    $argSets = @(
+        @('/ACTION=Download', "/MEDIAPATH=`"$tmp`"", '/MEDIATYPE=ISO', '/LANGUAGE=en-US', '/QUIET', '/HIDEPROGRESSBAR'),
+        @('/ACTION=Download', "/MEDIAPATH=`"$tmp`"", '/MEDIATYPE=ISO', '/QUIET')
     )
-    $iso = Get-ChildItem -Path $tmp -Filter '*.iso' -Recurse | Select-Object -First 1
-    if ($p.ExitCode -ne 0 -or -not $iso) {
-        throw "SSEI media download failed for SQL $v (exit code $($p.ExitCode)). Folder: $tmp"
+    $iso = $null
+    foreach ($a in $argSets) {
+        Write-Host "Running: $(Split-Path $ssei -Leaf) $($a -join ' ')"
+        $p = Start-Process -FilePath $ssei -Wait -PassThru -ArgumentList $a
+        Write-Host "SSEI exit code: $($p.ExitCode)"
+        $iso = Get-ChildItem -Path $tmp -Filter '*.iso' -Recurse | Select-Object -First 1
+        if ($p.ExitCode -eq 0 -and $iso) { break }
+    }
+    if (-not $iso) {
+        # Collect the installer's own logs (%TEMP%\SSEI) next to the transcript
+        $sseiLogs = Join-Path $env:TEMP 'SSEI'
+        if (Test-Path $sseiLogs) {
+            Copy-Item -Path $sseiLogs -Destination (Join-Path $logDir "SSEI-$v-$stamp") -Recurse -Force
+            Write-Host "SSEI logs copied to $(Join-Path $logDir "SSEI-$v-$stamp")"
+        }
+        Write-Warning "SSEI media download failed for SQL $v. Folder: $tmp"
+        continue
     }
 
     Move-Item -Path $iso.FullName -Destination $final
@@ -81,3 +102,4 @@ foreach ($v in $Version) {
 Write-Host "`n=== $MediaPath ===" -ForegroundColor Cyan
 Get-ChildItem $MediaPath -Filter *.iso | ForEach-Object { '{0,-45} {1,8:N2} GB' -f $_.Name, ($_.Length / 1GB) }
 if (Test-Path $sumFile) { Write-Host ''; Get-Content $sumFile }
+Stop-Transcript | Out-Null
