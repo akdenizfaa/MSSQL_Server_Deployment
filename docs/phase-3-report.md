@@ -1,7 +1,7 @@
 # PHASE 3 – Offline kurulum medyası
 
 **Tarih:** 2026-12-03
-**Durum:** Mock testlerden geçti. Gerçek lab testi için medya paylaşımı + CU dosyası bekleniyor (§6). **Onay bekleniyor (PR).**
+**Durum:** Mock testlerden ve **gerçek lab ortamında** (RTM) geçti. CU'lu lab testi CU paketi konunca yapılacak. **Onay bekleniyor (PR).**
 
 ## 1. Alınan kararlar
 
@@ -87,11 +87,22 @@ doğrulanır (MD-009/010).
 
 `ansible-lint` production profili ve `yamllint` temiz.
 
-**Gerçek lab:** bekliyor. Gerekenler:
+**Gerçek lab (2026-12-03):** SQLTSTN01 (WS2022, Kerberos/HTTP 5985), `sql_version=2025`, `sql_update=RTM`,
+paylaşım `\\192.168.100.1\SQLSetup$` (`AKDENIZF\svc_sqlmedia`, `lab/host/New-LabMediaShare.ps1` ile kuruldu).
 
-1. AKDENIZF'te `New-LabMediaShare.ps1` (yönetici; `svc_sqlmedia` şifresi operatör tarafından yazılır)
-2. En az bir CU paketi `D:\VMWAREs\SQLSetup\Updates\<ver>\` altına
-3. ansible01: `git checkout phase/03-media && lab/controller/run.sh 02 -e sql_version=2025 -e sql_update=RTM`, sonra CU ile ve ikinci kez (idempotency)
+| Çalıştırma | Sonuç | MD-006 | Recap |
+|---|---|---|---|
+| 1 | PASSED (PASS=10, SKIPPED=1 – CU yok) | `copied` (1.18 GB → `C:\SQLMedia\2025\`) | `changed=1 failed=0 ignored=0` |
+| 2 | PASSED | `present` (kopyalanmadı) | `changed=0` → **idempotent** |
+
+- MD-002: ayrı medya hesabıyla erişim (D-1) gerçek ortamda çalıştı; double-hop sorunu yok.
+- MD-007: ISO SHA256 inventory'deki değerle eşleşti.
+- MD-014: setup.exe `17.0.1000.7`, katalogdaki 2025 `rtm_build` ile aynı.
+- MD-015: ISO dismount edildi.
+- `ignored=0`: Faz 1 port probe düzeltmesi gerçek ortamda da doğrulandı.
+- Lab hazırlığında bulunan hata: `New-LocalUser -Description` en fazla 48 karakter (düzeltildi, `4a7719b`).
+
+**Henüz test edilmeyen:** CU'lu yol (MD-008..011) gerçek pakette. R-4 (paket exe'sinin sürüm alanı) bu testle kapanacak.
 
 ## 7. Riskler / açık konular
 
