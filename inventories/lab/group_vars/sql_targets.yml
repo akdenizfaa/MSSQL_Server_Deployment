@@ -39,14 +39,15 @@ sql_storage_drives:
 sql_media_share: '\\192.168.100.1\SQLSetup$'
 # D-1: ayrı salt-okuma medya hesabı. Şifreyi lab/controller/run.sh 02 sorar (dosyada tutulmaz).
 sql_media_share_username: 'AKDENIZF\svc_sqlmedia'
+# SHA256: D:\VMWAREs\SQLSetup\SHA256SUMS.txt (New-LabMediaShare.ps1, 2026-12-03)
 sql_media_iso:
   "2019":
     file: SQLServer2019-x64-ENU-Eval.iso
     sha256: 7BEEF50FAC1097C83830967BF7244269C7996040B2F40045B339C23CB00BCF1C
   "2022":
     file: SQLServer2022-x64-ENU-Dev.iso
-    sha256: "" # henüz hesaplanmadı (New-LabMediaShare.ps1 SHA256SUMS.txt'yi üretir)
+    sha256: 80D2CD75DD2B28098C0182F50AD86BD44F9B3A9F357C30FF617480A1497DAFFD
   "2025":
     file: SQLServer2025-x64-ENU-EntDev.iso
-    sha256: ""
+    sha256: F78F869D44E8C2CBF93BE16CE6EA52DD811636F046DED29E7A74DD1352134851
 sql_media_require_checksum: false
