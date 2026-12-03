@@ -57,6 +57,14 @@ foreach ($v in $Version) {
         continue
     }
 
+    # A previous, aborted run can leave an SSEI process behind; a new SSEI then refuses to start
+    # ("Another instance of this application is already running").
+    $stale = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "SQL$v-SSEI-*" })
+    if ($stale.Count -gt 0) {
+        Write-Host "Stopping stale installer process(es): $(($stale | ForEach-Object { "$($_.Name)($($_.Id))" }) -join ', ')"
+        $stale | Stop-Process -Force
+        Start-Sleep -Seconds 2
+    }
     $ssei = Join-Path $work "SQL$v-SSEI-$($src.Edition).exe"
     Write-Host "Downloading installer from $($src.Url)"
     Invoke-WebRequest -Uri $src.Url -OutFile $ssei -UseBasicParsing
