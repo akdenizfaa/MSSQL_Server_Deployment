@@ -9,11 +9,14 @@ Geliştirmeleri hızlıca gerçek Windows + Kerberos üzerinde doğrulamak için
 AKDENIZF (Windows host, VMware Workstation Pro 25H2)
   │  VMnet8 (NAT) 192.168.100.0/24, gateway .2, host .1
   ├── LABDC01    192.168.100.10   WS2022 Std Eval Core, AD DS + DNS (lab.internal / LAB)
-  ├── SQLTSTN01  192.168.100.21   WS2022 Std Eval, domain üyesi, WinRM HTTP 5985
-  │                               D: data+system DB, L: log, T: tempdb (3 GB, NTFS 64K)
+  ├── SQLTSTN01  192.168.100.21   WS2022 Std Eval, domain üyesi, WinRM HTTP 5985, RDP (NLA)
+  │                               C: 30 GB (WinRE C: içinde), D: 10 GB data+system DB,
+  │                               L: 4 GB log, T: 4 GB tempdb (NTFS 64K)
   └── ansible01  DHCP (NAT)       RHEL 10.2, ansible-core 2.16.16, pywinrm 0.5.0 + pykerberos
                                   ad çözümleme: /etc/hosts lab bloğu (sistem DNS'i değişmedi)
-Medya: \\AKDENIZF\VMWAREs\SQLSetup  (D:\VMWAREs\SQLSetup) – şu an sadece SQL Server 2025 EntDev ISO
+Medya: \\AKDENIZF\VMWAREs\SQLSetup  (D:\VMWAREs\SQLSetup) – SHA256SUMS.txt ile
+        SQLServer2019-x64-ENU-Eval.iso, SQLServer2025-x64-ENU-EntDev.iso,
+        SQLServer2022-x64-ENU-Dev.iso (lab/host/Get-SqlServerMedia.ps1 ile)
 ```
 
 | Öğe | Değer |
@@ -56,12 +59,26 @@ lab/controller/run.sh 01 -e sql_version=2025   # precheck
 | ansible01 klon: `Consumer profile ... has been deleted from the server` | `subscription-manager clean && subscription-manager register` |
 | Red Hat hesabında abonelik yok: "no repositories available through subscriptions" | `lab/controller/enable-ubi-repos.sh` (herkese açık UBI 10 depoları; gerekli 4 paket mevcut) |
 | `pywinrm[kerberos]` kurulumu gcc hatası | pykerberos'un Linux wheel'i yok: gcc, krb5-devel, python3-devel gerekli (setup script kurar) |
-| Claude'un ekran kontrolü VM konsoluna tuş gönderemiyor | VM içi komutları operatör yazar; Claude ekrandan doğrular |
+| Claude'un ekran kontrolü VM konsoluna tuş gönderemiyor | RDP ile bağlanılır (SQLTSTN01); RDP yoksa operatör yazar |
+| Disk büyütme: VMware snapshot'lı diski büyütmez | Önce snapshot silinir, sonra Expand, sonra yeni snapshot |
+| C: büyümüyor (arkasında Recovery bölümü) | `reagentc /disable` → Recovery bölümünü sil → C: genişlet → `reagentc /enable` |
+| SQL 2022 Evaluation Center indiricisi: "This version of the installer is no longer supported" | Developer SSEI (`download.microsoft.com`, aka.ms/sqlserver2022developer) |
 
-## Snapshot önerisi
+## Snapshot'lar (dönüş noktaları)
 
-Faz 4 (kurulum) testlerinde hızlı geri dönüş için, VM'ler kapalıyken:
-- SQLTSTN01 → `lab-ready` (domain'e katılmış, SQL kurulmamış)
-- LABDC01 → `dc-ready`
+| VM | Snapshot | Alındığı an | Durum |
+|---|---|---|---|
+| SQLTSTN01 | **`lab-ready`** | 2026-12-03 10:56, kapalı | Domain üyesi (`lab.internal`), **SQL kurulu değil**, WinRM 5985 + RDP (NLA) açık, diskler C 30 / D 10 / L 4 / T 4 GB, WinRE C: içinde |
+| LABDC01 | **`dc-ready`** | 2026-12-03 10:56, kapalı | AD DS + DNS (`lab.internal`), `svc_ansible`, `SQL-Automation-Admins`, DNS forwarder, saat kaynağı |
 
-Mevcut: SQLTSTN01 → `Snapshot 1pre-lab-baseline` (workgroup, Bridged; ad yazım hatası ile alındı).
+Geri dönüş sırası: **önce LABDC01 → `dc-ready`, sonra SQLTSTN01 → `lab-ready`**.
+Tek DC olduğu için DC snapshot'ına dönmek USN rollback riski taşımaz; ikinci bir DC eklenirse bu yöntem kullanılmamalı.
+Kurulum testlerinde (Faz 4) her denemeden sonra SQLTSTN01 `lab-ready`'ye döndürülür.
+
+Silinen: SQLTSTN01 `Snapshot 1pre-lab-baseline` (workgroup hali; disk büyütme için kullanıcı onayıyla silindi).
+
+## Uzaktan yönetim notu
+
+VMware konsoluna Claude tuş gönderemiyor; SQLTSTN01'de RDP açıldıktan sonra komutlar
+Uzak Masaüstü (`192.168.100.21`) üzerinden çalıştırılabiliyor (oturum açma şifresini operatör girer).
+LABDC01'e RDP açık değil; gerekirse SQLTSTN01'den `Invoke-Command -ComputerName labdc01.lab.internal` ile yönetilir.
