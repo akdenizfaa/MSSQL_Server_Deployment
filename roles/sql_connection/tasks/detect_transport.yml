@@ -11,7 +11,10 @@
     state: started
   delegate_to: localhost
   register: sql_connection_probe_https
-  ignore_errors: true # noqa: ignore-errors  (kapalı port beklenen bir sonuçtur, raporlanır)
+  # Kapalı port beklenen bir sonuçtur ve CN-003'te raporlanır: task'ı hata saymıyoruz
+  # (eskiden ignore_errors -> recap'te 'ignored=1'). Salt-okuma olduğu için --check'te de çalışır.
+  failed_when: false
+  check_mode: false
   when: sql_connection_winrm_scheme in ['auto', 'https']
 
 - name: Probe WinRM HTTP port
@@ -22,13 +25,15 @@
     state: started
   delegate_to: localhost
   register: sql_connection_probe_http
-  ignore_errors: true # noqa: ignore-errors
+  failed_when: false
+  check_mode: false
   when: sql_connection_winrm_scheme in ['auto', 'http']
 
 - name: Decide transport
   vars:
-    sql_connection_https_open: "{{ sql_connection_probe_https is not skipped and sql_connection_probe_https is succeeded }}"
-    sql_connection_http_open: "{{ sql_connection_probe_http is not skipped and sql_connection_probe_http is succeeded }}"
+    # wait_for başarıda 'msg' döndürmez; zaman aşımında 'Timeout when waiting for ...' döndürür.
+    sql_connection_https_open: "{{ sql_connection_probe_https is not skipped and (sql_connection_probe_https.msg | default('')) | length == 0 }}"
+    sql_connection_http_open: "{{ sql_connection_probe_http is not skipped and (sql_connection_probe_http.msg | default('')) | length == 0 }}"
   ansible.builtin.set_fact:
     sql_connection_scheme: >-
       {{ 'https' if sql_connection_https_open | bool else ('http' if sql_connection_http_open | bool else 'none') }}

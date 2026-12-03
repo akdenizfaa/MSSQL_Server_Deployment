@@ -14,9 +14,10 @@ AKDENIZF (Windows host, VMware Workstation Pro 25H2)
   │                               L: 4 GB log, T: 4 GB tempdb (NTFS 64K)
   └── ansible01  DHCP (NAT)       RHEL 10.2, ansible-core 2.16.16, pywinrm 0.5.0 + pykerberos
                                   ad çözümleme: /etc/hosts lab bloğu (sistem DNS'i değişmedi)
-Medya: \\AKDENIZF\VMWAREs\SQLSetup  (D:\VMWAREs\SQLSetup) – SHA256SUMS.txt ile
-        SQLServer2019-x64-ENU-Eval.iso, SQLServer2025-x64-ENU-EntDev.iso,
-        SQLServer2022-x64-ENU-Dev.iso (lab/host/Get-SqlServerMedia.ps1 ile)
+Medya: D:\VMWAREs\SQLSetup – SHA256SUMS.txt ile
+        SQLServer2019-x64-ENU-Eval.iso, SQLServer2022-x64-ENU-Dev.iso, SQLServer2025-x64-ENU-EntDev.iso
+        Updates\<2019|2022|2025>\  (CU paketleri)
+        VM'lerden: \\192.168.100.1\SQLSetup$  (salt-okuma, AKDENIZF\svc_sqlmedia)
 ```
 
 | Öğe | Değer |
@@ -25,6 +26,8 @@ Medya: \\AKDENIZF\VMWAREs\SQLSetup  (D:\VMWAREs\SQLSetup) – SHA256SUMS.txt ile
 | Ansible hesabı | `svc_ansible@LAB.INTERNAL` (OU=Lab), `SQL-Automation-Admins` grubu → SQL sunucularında yerel admin |
 | DNS forwarder | 192.168.100.2 (VMware NAT) |
 | Saat kaynağı | LABDC01 → time.windows.com |
+| Medya hesabı (D-1) | `AKDENIZF\svc_sqlmedia` – yerel, hiçbir gruba üye değil; sadece `SQLSetup$` paylaşımında Read |
+| Medya paylaşımı | `\\192.168.100.1\SQLSetup$` → `D:\VMWAREs\SQLSetup`; firewall: 445/TCP yalnızca 192.168.100.0/24 |
 | Script ISO | `D:\VMWAREs\lab\sqllab-scripts.iso` (etiket `SQLLAB`, içerik: `lab/windows/`) |
 
 Şifreler hiçbir dosyada tutulmaz; her script ve test çalıştırması operatöre sorar.
@@ -40,12 +43,17 @@ Medya: \\AKDENIZF\VMWAREs\SQLSetup  (D:\VMWAREs\SQLSetup) – SHA256SUMS.txt ile
 | 5 | SQLTSTN01 | `& "${cd}:/Enable-LabManagement.ps1"` (LAB\Administrator ile) |
 | 6 | ansible01 | `git clone -b <branch> https://github.com/akdenizfaa/MSSQL_Server_Deployment.git ~/MSSQL_Server_Deployment && bash ~/MSSQL_Server_Deployment/lab/controller/setup-ansible01.sh` |
 
+Medya paylaşımı (AKDENIZF, yönetici PowerShell): `D:\VMWAREs\lab\New-LabMediaShare.ps1`.
+Hesap yoksa şifresini sorar (operatör yazar). Tekrar çalıştırılabilir; yeni ISO/CU ekledikten sonra
+çalıştırmak SHA256SUMS.txt'yi yeniler. Mevcut `VMWAREs` paylaşımına (VM diskleri) hesaba yetki verilmez.
+
 ## Test çalıştırma (ansible01)
 
 ```bash
 cd ~/MSSQL_Server_Deployment
 lab/controller/run.sh 00                       # bağlantı
 lab/controller/run.sh 01 -e sql_version=2025   # precheck
+lab/controller/run.sh 02 -e sql_version=2025 -e sql_update=RTM   # medya (svc_sqlmedia şifresini de sorar)
 ```
 `run.sh` önce `git pull` yapar, svc_ansible şifresini `--ask-pass` ile sorar, çıktıyı `lab/logs/` altına da yazar.
 
@@ -62,6 +70,7 @@ lab/controller/run.sh 01 -e sql_version=2025   # precheck
 | Claude'un ekran kontrolü VM konsoluna tuş gönderemiyor | RDP ile bağlanılır (SQLTSTN01); RDP yoksa operatör yazar |
 | Disk büyütme: VMware snapshot'lı diski büyütmez | Önce snapshot silinir, sonra Expand, sonra yeni snapshot |
 | C: büyümüyor (arkasında Recovery bölümü) | `reagentc /disable` → Recovery bölümünü sil → C: genişlet → `reagentc /enable` |
+| Medya paylaşımına AKDENIZF adıyla erişilemiyor | AKDENIZF lab DNS'inde yok; `\\192.168.100.1\SQLSetup$` kullanılır (NTLM, yerel hesap) |
 | SQL 2022 Evaluation Center indiricisi: "This version of the installer is no longer supported" | Developer SSEI (`download.microsoft.com`, aka.ms/sqlserver2022developer) |
 
 ## Snapshot'lar (dönüş noktaları)

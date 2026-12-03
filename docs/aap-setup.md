@@ -1,4 +1,4 @@
-# Ansible Automation Platform kurulumu (Faz 1–2)
+# Ansible Automation Platform kurulumu (Faz 1–3)
 
 ## 1. Execution Environment
 
@@ -73,8 +73,10 @@ Collection'ların proje sync'te inmesi için organizasyona bir **Ansible Galaxy 
 |---|---|---|---|
 | SQL - 00 Connectivity Check | `playbooks/00_connectivity_check.yml` | `aap/surveys/00_connectivity_check.json` | *Prompt on launch* |
 | SQL - 01 Precheck | `playbooks/01_precheck.yml` | `aap/surveys/01_precheck.json` | *Prompt on launch* |
+| SQL - 02 Media | `playbooks/02_media.yml` | `aap/surveys/02_media.json` | *Prompt on launch* |
 
 Ortak ayarlar: Execution Environment = §1, Credential = Machine (§3), Verbosity = 0 (Normal).
+"SQL - 02 Media" ayrıca **SQL Media Share** credential'ını (§7) ister.
 
 Survey'i API ile yüklemek için (AAP 2.5+ gateway yolu):
 
@@ -91,3 +93,41 @@ Survey'deki **SQL Server sürümü** alanı zorunludur ve default değeri yoktur
 ## 6. Job artifact
 
 Her iki playbook da sonunda `set_stats` ile `sql_execution_id` ve host bazlı özet yayınlar. Bir AAP workflow'unda sonraki node bu değişkenleri doğrudan okuyabilir (ör. precheck PASSED olmayan hostu install node'una göndermemek için).
+
+## 7. Medya paylaşımı credential'ı (Faz 3, karar D-1)
+
+Hedef sunucu, WinRM oturumu içinden medya paylaşımına kendi kimliğiyle erişemez (Kerberos double-hop).
+Kerberos delegasyonu açmak yerine **ayrı, salt-okuma bir medya hesabı** kullanılır:
+
+1. Dosya sunucusunda hesap: medya paylaşımında yalnızca **Read** (Share + NTFS). Başka yetkisi olmamalı.
+2. **Credential Types → Create**: `aap/credential_types/sql_media_share.yml` içindeki `inputs` ve `injectors`.
+3. Bu tipte bir credential oluşturun (`DOMAIN\kullanici` + şifre) ve "SQL - 02 Media" job template'ine Machine credential'ın yanına ekleyin.
+
+Credential `sql_media_share_username` / `sql_media_share_password` değişkenlerini enjekte eder. Rol şifreyi
+`win_powershell` `sensitive_parameters` ile PSCredential olarak geçirir. Şifre job çıktısına yazılmaz, hedefte
+kalıcı bir bağlantı (`net use /persistent`) oluşturulmaz. Paylaşım yalnızca script çalıştığı sürece bağlı kalır.
+
+Ortam inventory'sinde (`group_vars/sql_targets.yml`):
+
+```yaml
+sql_media_share: '\\fileserver.corp.example.com\SQLMedia$'
+sql_media_iso:
+  "2022": { file: "SQLServer2022-x64-ENU-Ent.iso", sha256: "<64 hex>" }
+sql_media_require_checksum: true   # UAT/PROD
+```
+
+Paylaşım yerleşimi:
+
+```
+\\fileserver\SQLMedia$\
+  SQLServer2019-...iso  SQLServer2022-...iso  SQLServer2025-...iso
+  Updates\2019\SQLServer2019-KB5128494-x64.exe
+  Updates\2022\SQLServer2022-KB5125472-x64.exe
+  Updates\2025\SQLServer2025-KB5129223-x64.exe
+```
+
+CU seçimi survey'deki **SQL Server güncellemesi** alanından yapılır (`latest`, `RTM` veya `<sürüm>-CU<n>`).
+Yeni CU geldiğinde `playbooks/group_vars/all/sql_update_catalog.yml` ve `aap/surveys/02_media.json`
+birlikte güncellenir (mock testleri ikisinin uyumunu kontrol eder) ve survey AAP'e yeniden yüklenir.
+
+Job artifact: `sql_media_summary` (host başına `iso_local_path`, `update_local_dir`, seçilen CU). Faz 4 install bunu kullanır.

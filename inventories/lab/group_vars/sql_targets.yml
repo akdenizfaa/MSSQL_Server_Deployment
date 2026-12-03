@@ -32,3 +32,21 @@ sql_storage_drives:
   data: D
   log: L
   tempdb: T
+
+# ---- Phase 3: kurulum medyası (roles/sql_media) --------------------------
+# AKDENIZF üzerindeki salt-okuma paylaşım (lab/host/New-LabMediaShare.ps1).
+# IP ile: AKDENIZF lab DNS'inde yok; workgroup host olduğu için kimlik doğrulama NTLM'dir.
+sql_media_share: '\\192.168.100.1\SQLSetup$'
+# D-1: ayrı salt-okuma medya hesabı. Şifreyi lab/controller/run.sh 02 sorar (dosyada tutulmaz).
+sql_media_share_username: 'AKDENIZF\svc_sqlmedia'
+sql_media_iso:
+  "2019":
+    file: SQLServer2019-x64-ENU-Eval.iso
+    sha256: 7BEEF50FAC1097C83830967BF7244269C7996040B2F40045B339C23CB00BCF1C
+  "2022":
+    file: SQLServer2022-x64-ENU-Dev.iso
+    sha256: "" # henüz hesaplanmadı (New-LabMediaShare.ps1 SHA256SUMS.txt'yi üretir)
+  "2025":
+    file: SQLServer2025-x64-ENU-EntDev.iso
+    sha256: ""
+sql_media_require_checksum: false

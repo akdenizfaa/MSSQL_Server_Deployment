@@ -34,3 +34,13 @@ sql_storage_drives:
 
 # PROD: WARN sonuçları da kurulumu durdurur (ör. 64 KB olmayan allocation unit).
 sql_precheck_fail_on_warning: true
+
+# ---- Phase 3: kurulum medyası (roles/sql_media) --------------------------
+# IR-1: medya paylaşımı (\\dosya-sunucusu\paylaşım) henüz verilmedi. Boşken 02_media durur.
+sql_media_share: ""
+# Medya hesabı (D-1) burada TUTULMAZ: AAP "SQL Media Share" credential'ından enjekte edilir.
+# Sürüm başına ISO dosyası (paylaşım köküne göre) ve SHA256'sı. Örnek:
+#   "2022": { file: "SQLServer2022-x64-ENU-Ent.iso", sha256: "<64 hex>" }
+sql_media_iso: {}
+# true: sha256'sı tanımsız ISO ile ilerlenmez.
+sql_media_require_checksum: true

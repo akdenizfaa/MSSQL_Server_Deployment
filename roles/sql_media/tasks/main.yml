@@ -1,0 +1,80 @@
+---
+# PHASE 3 - Offline medya hazırlığı
+# Akış: seçim doğrula (controller) -> paylaşımdan yerel staging'e kopyala + doğrula
+#       -> ISO'yu mount et, setup.exe sürümünü kontrol et, dismount (her durumda) -> rapor
+# Sonuç: sql_media_result (Faz 4 install bu yolları kullanır: iso_local_path, update_local_dir)
+
+- name: Resolve media selection
+  ansible.builtin.include_tasks: resolve.yml
+
+- name: Stage and verify media on target (MD-002..MD-011)
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', 'Sync-SqlMedia.ps1') }}"
+    parameters:
+      PolicyJson: "{{ sql_media_plan | to_json }}"
+    # D-1: açık salt-okuma medya hesabı. Değer PSCredential olarak geçer; job çıktısına düşmez.
+    sensitive_parameters: >-
+      {{ [{'name': 'MediaCredential', 'username': sql_media_share_username, 'password': sql_media_share_password}]
+         if sql_media_share_username | length > 0 else [] }}
+  register: sql_media_sync
+
+- name: Collect staging results
+  ansible.builtin.set_fact:
+    sql_media_checks: "{{ sql_media_checks + sql_media_sync.result.checks }}"
+    sql_media_facts: "{{ sql_media_sync.result.facts }}"
+
+- name: Verify ISO content (MD-012..MD-015)
+  when:
+    - sql_media_sync.result.checks | selectattr('status', 'eq', 'FAIL') | list | length == 0
+    - sql_media_facts.iso_local_path is defined
+  block:
+    - name: Mount, inspect and dismount ISO
+      ansible.windows.win_powershell:
+        script: "{{ lookup('ansible.builtin.file', 'Mount-SqlMedia.ps1') }}"
+        parameters:
+          IsoPath: "{{ sql_media_facts.iso_local_path }}"
+          Mode: Verify
+          ExpectedMajor: "{{ sql_version_matrix[sql_media_version].major }}"
+      register: sql_media_verify
+
+    - name: Collect ISO checks
+      ansible.builtin.set_fact:
+        sql_media_checks: "{{ sql_media_checks + sql_media_verify.result.checks }}"
+        sql_media_facts: "{{ sql_media_facts | combine({'setup_version': sql_media_verify.result.facts.setup_version}) }}"
+  always:
+    # Script kendi 'finally' bloğunda dismount eder. Bu adım WinRM oturumu kopmuş / script
+    # öldürülmüş gibi durumlar için ikinci emniyet; image bağlı değilse hiçbir şey yapmaz.
+    - name: Ensure ISO is not left mounted
+      ansible.builtin.include_tasks: unmount.yml
+      vars:
+        sql_media_iso_local_path: "{{ sql_media_facts.iso_local_path }}"
+
+- name: Build media report
+  ansible.builtin.include_role:
+    name: sql_common
+    tasks_from: report_checks
+  vars:
+    sql_common_report_title: "{{ sql_version_matrix[sql_media_version].product | upper }} MEDIA"
+    sql_common_report_checks: "{{ sql_media_checks }}"
+
+- name: Publish media result
+  ansible.builtin.set_fact:
+    sql_media_result:
+      status: "{{ sql_common_report_status }}"
+      counts: "{{ sql_common_report_counts }}"
+      version: "{{ sql_media_version }}"
+      cu: >-
+        {{ {'id': 'RTM', 'kb': '', 'build': sql_media_catalog.rtm_build} if sql_media_plan.cu | length == 0
+           else {'id': sql_media_plan.cu.id, 'kb': sql_media_plan.cu.kb, 'build': sql_media_plan.cu.build} }}
+      iso_local_path: "{{ sql_media_facts.iso_local_path | default('') }}"
+      iso_sha256: "{{ sql_media_facts.iso_sha256 | default('') }}"
+      update_local_dir: "{{ sql_media_facts.update_local_dir | default('') }}"
+      setup_version: "{{ sql_media_facts.setup_version | default('') }}"
+      checks: "{{ sql_media_checks }}"
+
+- name: Stop host on media failure
+  ansible.builtin.fail:
+    msg: >-
+      Medya hazırlığı başarısız ({{ sql_media_checks | selectattr('status', 'eq', 'FAIL') | map(attribute='id') | join(', ') }}).
+      Detay için yukarıdaki raporu inceleyin.
+  when: sql_common_report_status == 'FAILED'

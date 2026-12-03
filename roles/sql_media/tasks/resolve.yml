@@ -1,0 +1,78 @@
+---
+# Controller tarafında (hedefe dokunmadan) girdileri doğrular ve medya planını çıkarır.
+# Hata varsa hedefe bağlanmadan durur: yanlış CU / ISO seçimi en ucuz burada yakalanır.
+
+- name: Validate SQL Server version input (MD-001)
+  ansible.builtin.assert:
+    that:
+      - sql_version_matrix is defined
+      - sql_update_catalog is defined
+      - sql_media_version in sql_version_matrix
+      - sql_media_version in sql_update_catalog
+    fail_msg: >-
+      sql_version zorunludur: {{ (sql_version_matrix | default({})).keys() | list | join(' | ') }}.
+      Verilen: '{{ sql_media_version }}'.
+    quiet: true
+
+- name: Select catalog entries
+  ansible.builtin.set_fact:
+    sql_media_catalog: "{{ sql_update_catalog[sql_media_version] }}"
+    sql_media_update_id: >-
+      {{ sql_update_catalog[sql_media_version].latest if sql_media_update | lower == 'latest'
+         else ('RTM' if sql_media_update | upper == 'RTM' else sql_media_update) }}
+
+- name: Validate update selection (MD-001)
+  ansible.builtin.assert:
+    that:
+      - sql_media_update_id == 'RTM' or sql_media_update_id in sql_media_catalog.updates
+    fail_msg: >-
+      '{{ sql_media_update }}' SQL Server {{ sql_media_version }} için geçerli bir güncelleme değil.
+      Geçerli: latest | RTM | {{ sql_media_catalog.updates.keys() | list | join(' | ') }}
+    quiet: true
+
+- name: Validate media configuration (MD-001)
+  ansible.builtin.assert:
+    that:
+      - sql_media_share | length > 0
+      - sql_media_share is match('^\\\\\\\\[^\\\\]+\\\\[^\\\\]+')
+      - sql_media_version in sql_media_iso
+      - (sql_media_iso[sql_media_version].file | default('')) | length > 0
+      - (sql_media_share_username | length > 0) == (sql_media_share_password | length > 0)
+      - sql_media_staging_root is match('^[A-Za-z]:\\\\')
+    fail_msg: >-
+      Medya ayarları eksik/hatalı:
+      sql_media_share='{{ sql_media_share }}' (\\sunucu\paylaşım olmalı, IR-1),
+      sql_media_iso['{{ sql_media_version }}'].file='{{ (sql_media_iso[sql_media_version] | default({})).file | default('') }}',
+      medya hesabı kullanıcı adı ve şifresi ya ikisi birden verilir ya hiç verilmez,
+      sql_media_staging_root='{{ sql_media_staging_root }}' (X:\yol olmalı).
+    quiet: true
+
+- name: Build media plan
+  ansible.builtin.set_fact:
+    sql_media_plan:
+      version: "{{ sql_media_version }}"
+      share: "{{ sql_media_share }}"
+      staging_dir: '{{ sql_media_staging_root | regex_replace("[\\\\/]+$", "") }}\{{ sql_media_version }}'
+      iso:
+        file: "{{ sql_media_iso[sql_media_version].file }}"
+        sha256: "{{ sql_media_iso[sql_media_version].sha256 | default('', true) | upper }}"
+      require_checksum: "{{ sql_media_require_checksum | bool }}"
+      cu: >-
+        {{ {} if sql_media_update_id == 'RTM' else
+           (sql_media_catalog.updates[sql_media_update_id] | combine({
+              'id': sql_media_update_id,
+              'share_path': sql_media_update_subdir ~ '\\' ~ sql_media_version })) }}
+      free_space_margin_gb: "{{ sql_media_free_space_margin_gb | int }}"
+
+- name: Record selection check (MD-001)
+  ansible.builtin.set_fact:
+    sql_media_checks:
+      - id: MD-001
+        name: Media selection
+        status: PASS
+        expected: "{{ sql_media_version }} + {{ sql_media_update }}"
+        actual: >-
+          {{ sql_media_plan.iso.file }} +
+          {{ 'RTM (no update)' if sql_media_plan.cu | length == 0
+             else sql_media_plan.cu.id ~ ' ' ~ sql_media_plan.cu.kb ~ ' ' ~ sql_media_plan.cu.build }}
+        message: ""
