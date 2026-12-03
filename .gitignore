@@ -9,3 +9,4 @@ reports/
 collections/ansible_collections/
 .ansible/
 __pycache__/
+lab/logs/

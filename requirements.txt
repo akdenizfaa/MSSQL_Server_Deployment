@@ -1,0 +1,4 @@
+# Controller / Execution Environment Python bağımlılıkları
+# pywinrm[kerberos] -> pykerberos. ansible-core winrm eklentisi Kerberos için "import kerberos" arar.
+# pykerberos Linux'ta kaynaktan derlenir: gcc, krb5-devel, python3-devel gerekir.
+pywinrm[kerberos]>=0.5.0
