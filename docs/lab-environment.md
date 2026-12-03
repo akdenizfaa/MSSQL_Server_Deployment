@@ -47,6 +47,12 @@ Medya paylaşımı (AKDENIZF, yönetici PowerShell): `D:\VMWAREs\lab\New-LabMedi
 Hesap yoksa şifresini sorar (operatör yazar). Tekrar çalıştırılabilir; yeni ISO/CU ekledikten sonra
 çalıştırmak SHA256SUMS.txt'yi yeniler. Mevcut `VMWAREs` paylaşımına (VM diskleri) hesaba yetki verilmez.
 
+CU paketleri (AKDENIZF, yönetici gerekmez): `D:\VMWAREs\lab\Get-SqlServerUpdate.cmd`. Her sürümün katalogdaki
+`latest` paketini Microsoft Update Catalog'dan (yoksa Download Center'dan) `Updates\<ver>\` altına indirir,
+Microsoft imzasını ve sürümü kontrol eder ve SHA256SUMS.txt'yi günceller. Belirli bir CU: `Get-SqlServerUpdate.cmd -Update 2022-CU27`.
+
+**Edition:** lab kurulumları **Developer** edition ile yapılır (karar 2026-12-03, Faz 4).
+
 ## Test çalıştırma (ansible01)
 
 ```bash
