@@ -55,11 +55,25 @@ function Invoke-Sql ([string]$Query) {
 try {
     # Engine may still be starting right after setup / reboot
     $opened = $false
-    for ($i = 0; $i -lt 12 -and -not $opened; $i++) {
-        try { $conn.Open(); $opened = $true } catch { Start-Sleep -Seconds 10 }
+    $lastErr = ''
+    for ($i = 0; $i -lt 18 -and -not $opened; $i++) {
+        try { $conn.Open(); $opened = $true } catch { $lastErr = $_.Exception.GetBaseException().Message; Start-Sleep -Seconds 10 }
     }
     if (-not $opened) {
-        Add-Check 'IN-100' 'Connect to instance' 'FAIL' "$server (Windows auth)" 'cannot connect' 'Servis çalışıyor mu, otomasyon hesabı sysadmin mi?'
+        # Diagnostics so nobody has to log on to the server: engine service + last ERRORLOG lines
+        $engine = if ($p.instance_name -eq 'MSSQLSERVER') { 'MSSQLSERVER' } else { "MSSQL`$$($p.instance_name)" }
+        $w = Get-CimInstance Win32_Service -Filter "Name='$engine'"
+        $svcInfo = if ($w) { "$engine $($w.State)/$($w.StartMode) as $($w.StartName) exit=$($w.ExitCode)" } else { "$engine not found" }
+        $log = ''
+        $logDir = Get-ChildItem 'C:\Program Files\Microsoft SQL Server' -Directory -Filter "MSSQL*.$($p.instance_name)" -ErrorAction SilentlyContinue |
+            ForEach-Object { Join-Path $_.FullName 'MSSQL\Log\ERRORLOG' } | Where-Object { Test-Path $_ } | Select-Object -First 1
+        if (-not $logDir) {
+            $logDir = Get-ChildItem "$($p.dirs.system_root)" -Directory -Filter "MSSQL*.$($p.instance_name)" -ErrorAction SilentlyContinue |
+                ForEach-Object { Join-Path $_.FullName 'MSSQL\Log\ERRORLOG' } | Where-Object { Test-Path $_ } | Select-Object -First 1
+        }
+        if ($logDir) { $log = (Get-Content $logDir -Tail 6 -ErrorAction SilentlyContinue | ForEach-Object { $_.Substring([math]::Min(23, $_.Length)).Trim() }) -join ' | ' }
+        Add-Check 'IN-100' 'Connect to instance' 'FAIL' "$server (Windows auth)" "cannot connect: $lastErr" `
+            "Servis: $svcInfo. ERRORLOG: $(if ($log) { $log } else { 'bulunamadı' })"
         return
     }
     Add-Check 'IN-100' 'Connect to instance' 'PASS' "$server (Windows auth)" "as $env:USERDOMAIN\$env:USERNAME"
