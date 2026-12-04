@@ -51,6 +51,38 @@ elif 'Dismount-DiskImage' in s:
         if prm.get('Mode') == 'Verify':
             checks.append(C('MD-015', 'ISO dismounted after check', 'PASS', 'not attached', 'not attached'))
     r = dict(checks=checks, facts=dict(iso_path=prm['IsoPath'], drive_letter='E', setup_path='E:\\setup.exe', setup_version=ver, mounted=False))
+elif 'NetIsServiceAccount' in s:
+    # roles/sql_install/files/Test-SqlInstallTarget.ps1
+    pol = json.loads(m.params['parameters']['PolicyJson'])
+    C = lambda i, n, st, e, a, msg='': dict(id=i, name=n, status=st, expected=e, actual=a, message=msg)
+    action = 'skip' if fx == 'installed' else 'install'
+    r = dict(checks=[C('IN-005', 'gMSA usable on host', 'FAIL' if fx == 'nogmsa' else 'PASS', pol['service_account'], 'mock'),
+                     C('IN-006', 'Sysadmin accounts resolve', 'PASS', ', '.join(pol['sysadmins']), 'ok'),
+                     C('IN-007', 'Instance', 'INFO' if action == 'skip' else 'PASS', 'not installed', action),
+                     C('IN-008', 'Data/log/tempdb drives', 'PASS', 'D,L,T', 'present')],
+             facts=dict(action=action, installed_version='16.0.4325.4' if action == 'skip' else ''), policy_seen=pol)
+elif 'SQLSYSADMINACCOUNTS' in s:
+    # roles/sql_install/files/Invoke-SqlSetup.ps1
+    pol = json.loads(m.params['parameters']['PolicyJson'])
+    sp = [p for p in m.params['sensitive_parameters'] if p.get('name') == 'SaPassword']
+    C = lambda i, n, st, e, a, msg='': dict(id=i, name=n, status=st, expected=e, actual=a, message=msg)
+    code = 1 if fx == 'setupfail' else (3010 if fx == 'reboot' else 0)
+    ok = code in (0, 3010) and sp and sp[0].get('value')
+    r = dict(checks=[C('IN-010', 'SQL Server setup', 'PASS' if ok else 'FAIL', 'exit 0 / 3010', 'exit %d; features=%s; update=%s; pid=%s' % (code, ','.join(pol['features']), pol['update_dir'] or '-', pol['pid'] or '-')),
+                     C('IN-011', 'Setup final result', 'PASS' if ok else 'FAIL', 'Passed', 'Passed' if ok else 'Failed')],
+             facts=dict(exit_code=code, reboot_required=code == 3010, final_result='Passed', log_folder='C:\\x', config_file=pol['config_dir'] + '\\ConfigurationFile.ini'),
+             changed=True)
+    m.exit_json(changed=True, result=r, output=[], error=[], host_out='', host_err='')
+elif 'fn_helpcollations' in s:
+    # roles/sql_install/files/Set-SqlPostInstall.ps1
+    pol = json.loads(m.params['parameters']['PolicyJson'])
+    C = lambda i, n, st, e, a, msg='': dict(id=i, name=n, status=st, expected=e, actual=a, message=msg)
+    r = dict(checks=[C('IN-100', 'Connect to instance', 'PASS', '.', 'ok'),
+                     C('IN-101', 'Product version', 'PASS', pol['expected_build'], pol['expected_build']),
+                     C('IN-103', 'Server collation', 'PASS', pol['collation'], pol['collation']),
+                     C('IN-105', 'sysadmin members', 'PASS', ', '.join(pol['sysadmins']), 'ok'),
+                     C('IN-109', 'sa renamed', 'PASS', pol['sa_new_name'], 'sa -> ' + pol['sa_new_name'])],
+             facts=dict(version=pol['expected_build'], collations=['Latin1_General_CI_AS', 'Turkish_CI_AS']))
 elif 'Invoke-SqlPrecheck' in s or 'PolicyJson' in json.dumps(m.params['parameters'] or {}):
     pol = json.loads(m.params['parameters']['PolicyJson'])
     checks = [dict(id='PC-001',name='Supported operating system',status='PASS',expected='Windows Server 2019 / 2022 / 2025',actual='Windows Server 2022 Datacenter (20348.2849)',message='')]

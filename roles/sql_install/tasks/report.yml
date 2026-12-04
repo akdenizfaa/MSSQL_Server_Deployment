@@ -1,0 +1,28 @@
+---
+# Rapor + sonuç + gerekiyorsa host'u durdurma. Hem ara durdurma noktalarında hem sonda çağrılır.
+- name: Build install report
+  ansible.builtin.include_role:
+    name: sql_common
+    tasks_from: report_checks
+  vars:
+    sql_common_report_title: "{{ sql_version_matrix[sql_install_version].product | upper }} INSTALL"
+    sql_common_report_checks: "{{ sql_install_checks }}"
+
+- name: Publish install result
+  ansible.builtin.set_fact:
+    sql_install_result:
+      status: "{{ sql_common_report_status }}"
+      counts: "{{ sql_common_report_counts }}"
+      version: "{{ sql_install_version }}"
+      instance_name: "{{ sql_install_plan.instance_name | default(sql_install_instance_name) }}"
+      action: "{{ sql_install_action | default('not_run') }}"
+      cu: "{{ sql_media_result.cu | default({}) }}"
+      setup: "{{ sql_install_setup_facts | default({}) }}"
+      checks: "{{ sql_install_checks }}"
+
+- name: Stop host on install failure
+  ansible.builtin.fail:
+    msg: >-
+      Kurulum başarısız ({{ sql_install_checks | selectattr('status', 'eq', 'FAIL') | map(attribute='id') | join(', ') }}).
+      Detay için yukarıdaki raporu inceleyin.
+  when: sql_common_report_status == 'FAILED'

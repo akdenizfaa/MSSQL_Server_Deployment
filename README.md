@@ -13,8 +13,9 @@ onaydan sonra pull request ile `main`'e merge edilir.
 | 0 | Discovery | Tamamlandı |
 | 1 | İskelet + bağlantı (WinRM/Kerberos) | Onaylandı (PR #1) |
 | 2 | Precheck (sürüme duyarlı) | Onaylandı (PR #1) |
-| 3 | Offline medya: ISO + seçilebilir CU, hash/imza doğrulama | **Onay bekliyor** |
-| 4+ | Kurulum, konfigürasyon... | Başlamadı |
+| 3 | Offline medya: ISO + seçilebilir CU, hash/imza doğrulama | Onaylandı (PR #2) |
+| 4 | Kurulum: gMSA, Mixed mode, D/L/T, CU slipstream, sa → maximus | **Geliştiriliyor** |
+| 5+ | Konfigürasyon... | Başlamadı |
 
 ## Desteklenen kombinasyonlar
 
@@ -48,6 +49,7 @@ roles/sql_common                     # ortak rapor yardımcısı
 roles/sql_connection                 # Faz 1
 roles/sql_precheck                   # Faz 2
 roles/sql_media                      # Faz 3
+roles/sql_install                    # Faz 4
 aap/surveys/                         # job template survey JSON'ları
 aap/credential_types/                # AAP custom credential type'ları (medya hesabı)
 lab/                                 # sadece lab: host / controller / Windows VM script'leri

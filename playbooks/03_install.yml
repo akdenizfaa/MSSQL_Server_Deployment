@@ -1,0 +1,110 @@
+---
+# PHASE 4 - SQL Server kurulumu (tek job, uçtan uca):
+#   bağlantı -> precheck (Faz 2) -> medya (Faz 3: ISO + seçilen CU yerelde, doğrulanmış) -> kurulum (Faz 4)
+# Precheck veya medya başarısızsa kuruluma geçilmez. Aynı sürüm zaten kuruluysa setup atlanır,
+# kurulum sonrası kontroller yine çalışır (idempotent).
+#
+# AAP : Job Template "SQL - 03 Install"  (survey: aap/surveys/03_install.json,
+#       credentials: Machine + "SQL Media Share")
+# LAB : lab/controller/run.sh 03 -e sql_version=2025 -e sql_update=latest
+
+- name: Initialize
+  ansible.builtin.import_playbook: _init_execution.yml
+
+- name: SQL Server - install
+  hosts: sql_targets
+  gather_facts: false
+  tasks:
+    - name: Connection, precheck, media and install
+      block:
+        - name: Establish and verify connection
+          ansible.builtin.include_role:
+            name: sql_connection
+
+        - name: Run precheck
+          ansible.builtin.include_role:
+            name: sql_precheck
+
+        - name: Stage and verify media
+          ansible.builtin.include_role:
+            name: sql_media
+
+        - name: Install SQL Server
+          ansible.builtin.include_role:
+            name: sql_install
+      rescue:
+        - name: Record failure point
+          ansible.builtin.set_fact:
+            sql_host_failed_at: "{{ ansible_failed_task.name | default('unknown') }}"
+
+- name: Publish summary
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Build per-host summary
+      ansible.builtin.set_fact:
+        sql_install_summary: >-
+          {{ sql_install_summary | default({}) | combine({
+               item: {
+                 'connection': (hostvars[item].sql_connection_result | default({})).status | default('FAILED'),
+                 'precheck': (hostvars[item].sql_precheck_result | default({})).status | default('NOT_RUN'),
+                 'media': (hostvars[item].sql_media_result | default({})).status | default('NOT_RUN'),
+                 'install': (hostvars[item].sql_install_result | default({})).status | default('NOT_RUN'),
+                 'action': (hostvars[item].sql_install_result | default({})).action | default(''),
+                 'failed_at': hostvars[item].sql_host_failed_at | default(''),
+                 'version': (hostvars[item].sql_install_result | default({})).version | default(''),
+                 'cu': (hostvars[item].sql_install_result | default({})).cu | default({}),
+                 'setup': (hostvars[item].sql_install_result | default({})).setup | default({}),
+                 'checks': (hostvars[item].sql_install_result | default({})).checks | default([])
+               }
+             }) }}
+      loop: "{{ groups['sql_targets'] | default([]) }}"
+      when: hostvars[item].sql_connection_result is defined or hostvars[item].sql_host_failed_at is defined
+      loop_control:
+        label: "{{ item }}"
+
+    - name: Collation lists found (IN-118)
+      ansible.builtin.set_fact:
+        sql_install_collations: >-
+          {{ sql_install_collations | default({}) | combine({
+               hostvars[item].sql_install_result.version: hostvars[item].sql_install_collations_found }) }}
+      loop: "{{ groups['sql_targets'] | default([]) }}"
+      when: (hostvars[item].sql_install_collations_found | default([])) | length > 0
+      loop_control:
+        label: "{{ item }}"
+
+    - name: Export collation lists to the controller (lab / bootstrap of files/collations)
+      ansible.builtin.copy:
+        content: "{{ item.value | join('\n') }}\n"
+        dest: "{{ sql_install_collation_export_dir }}/collations-{{ item.key }}.txt"
+        mode: "0644"
+      loop: "{{ sql_install_collations | default({}) | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when: sql_install_collation_export_dir | default('') | length > 0
+
+    - name: Publish AAP artifact
+      ansible.builtin.set_stats:
+        data:
+          sql_execution_id: "{{ sql_execution_id }}"
+          sql_install_summary: "{{ sql_install_summary | default({}) }}"
+        per_host: false
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg: |
+          execution_id: {{ sql_execution_id }}
+          {% for h, r in (sql_install_summary | default({})).items() %}
+          {{ '%-32s conn=%-6s precheck=%-8s media=%-8s install=%-21s %s %s %s %s'
+             | format(h, r.connection, r.precheck, r.media, r.install, r.action, r.version, r.cu.id | default(''), r.failed_at) }}
+          {% endfor %}
+
+    - name: Fail job when any host is not installed
+      ansible.builtin.fail:
+        msg: "Kurulumu tamamlanmayan hostlar: {{ sql_install_not_done | join(', ') }}"
+      vars:
+        sql_install_not_done: >-
+          {{ sql_install_summary | default({}) | dict2items
+             | rejectattr('value.failed_at', 'eq', '') | map(attribute='key') | list }}
+      when: sql_install_not_done | length > 0

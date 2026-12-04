@@ -34,3 +34,12 @@ sql_media_iso:
     sha256: F78F869D44E8C2CBF93BE16CE6EA52DD811636F046DED29E7A74DD1352134851
 sql_media_require_checksum: true
 sql_media_cleanup_after_install: true
+
+# ---- Phase 4: lab edition = Developer (karar 2026-12-04) -----------------
+# 2019 ISO'su Evaluation medyası: Developer edition'ı ücretsiz edition anahtarıyla seçiyoruz.
+# ASSUMPTION: 22222-00000-00000-00000-00000 = Developer (topluluk kaynağı; Microsoft dokümanında
+# doğrulanamadı). Kurulum sonrası IN-102 SERVERPROPERTY('Edition') ile kontrol eder.
+# 2022 (Developer ISO) ve 2025 (Enterprise Developer ISO) kendi edition'larıyla kurulur.
+sql_install_pid:
+  "2019": "22222-00000-00000-00000-00000"
+sql_install_expected_edition: "Developer"

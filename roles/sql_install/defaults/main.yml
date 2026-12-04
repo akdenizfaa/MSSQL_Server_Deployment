@@ -1,0 +1,51 @@
+---
+# Ortak değişkenler inventory group_vars / survey'den gelir; rol kendi önekli adlarına eşler.
+
+sql_install_version: "{{ sql_version | default('') | string }}"
+sql_install_instance_name: "{{ sql_instance_name | default('MSSQLSERVER') }}"
+
+# Karar (2026-12-04): her sunucuda istenen özellikler. Seçilen sürümün setup'ında olmayanlar
+# (sql_version_matrix.features_supported) otomatik çıkarılır ve raporda INFO olarak görünür.
+sql_install_features: [SQLENGINE, IS, BC, CONN, SDK, SNAC_SDK, DQC]
+
+# Collation: her kurulumda operatör girer (survey), default Turkish_CI_AS.
+# Kurulumdan ÖNCE sürüme özel geçerli collation listesine karşı doğrulanır (files/collations/<ver>.txt).
+sql_install_collation: "{{ sql_collation | default('Turkish_CI_AS') }}"
+
+# Mixed mode. sa şifresi survey'in gizli alanından gelir (sql_sa_password), dosyada tutulmaz.
+sql_install_sa_password: "{{ sql_sa_password | default('') }}"
+# Karar: kurulumdan sonra sa -> maximus
+sql_install_sa_new_name: maximus
+
+# Servis hesabı: domain/ortam gMSA'sı (inventory: sql_service_gmsa). Engine, Agent ve SSIS aynı hesap.
+sql_install_service_account: "{{ sql_domain_netbios | default('') }}\\{{ sql_service_gmsa | default('') }}$"
+
+# Sysadmin: domain DBA grubu + Ansible hesabı (karar: konfigürasyon adımları Ansible hesabıyla)
+# ansible_user user@REALM biçiminde gelir -> DOMAIN\user
+sql_install_automation_login: >-
+  {{ sql_domain_netbios | default('') }}\{{ (ansible_user | default('')).split('@') | first }}
+sql_install_sysadmins:
+  - "{{ sql_domain_netbios | default('') }}\\{{ sql_dba_group | default('') }}"
+  - "{{ sql_install_automation_login | trim }}"
+
+# ASSUMPTION/DEFAULT: klasör yerleşimi (kurumsal klasör adı standardı verilmedi - IR-17)
+# Neden: kullanıcı standardı D = data + system DB root, L = log, T = tempdb; klasör adları bu sürücülerde.
+sql_install_dirs:
+  system_root: "{{ sql_storage_drives.data }}:\\"           # INSTALLSQLDATADIR -> D:\MSSQL<n>.<inst>\MSSQL\DATA
+  user_data: "{{ sql_storage_drives.data }}:\\SQLData"
+  user_log: "{{ sql_storage_drives.log }}:\\SQLLog"
+  tempdb_data: "{{ sql_storage_drives.tempdb }}:\\TempDB"
+  tempdb_log: "{{ sql_storage_drives.tempdb }}:\\TempDB"
+  backup: "{{ sql_storage_drives.data }}:\\SQLBackup"
+
+# Edition: boş -> medyanın kendi edition'ı. Sürüm başına product key verilebilir (lab: Developer).
+sql_install_pid: {}
+# Kurulum sonrası SERVERPROPERTY('Edition') bunu içermeli (boş = kontrol yok)
+sql_install_expected_edition: ""
+
+# setup "yeniden başlatma gerekli" (3010) dönerse sunucu yeniden başlatılsın mı
+# DEFAULT: true. Neden: yeni kurulan, henüz kullanılmayan sunucu; yarım kalmış kurulum riskini kapatır.
+sql_install_reboot_allowed: true
+
+# Kurulum süresi sınırı (saniye) - setup async çalışır
+sql_install_timeout_seconds: 5400

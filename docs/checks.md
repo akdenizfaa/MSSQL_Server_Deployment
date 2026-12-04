@@ -64,3 +64,32 @@ ISO seçimi ortamın `sql_media_iso`'sundan, güncelleme `playbooks/group_vars/a
 | MD-013 | ISO mount + setup.exe | Mount olmuyor / setup.exe yok → FAIL | |
 | MD-014 | setup.exe major sürümü | Seçilen sürümün major'ı değil (15/16/17) → FAIL | Yanlış ISO tanımı |
 | MD-015 | Kontrol sonrası dismount | Dismount edilemedi → FAIL | ISO bağlı kalmamalı |
+
+## Faz 4 – Kurulum (`sql_install`)
+
+| ID | Kontrol | FAIL/WARN koşulu | Neden önemli |
+|---|---|---|---|
+| IN-001 | Kurulum seçimi (controller) | Sürüm geçersiz veya medya (Faz 3) hazır değil → FAIL | |
+| IN-002 | Özellikler | Seçilen sürümün setup'ında olmayan özellik → çıkarılır, INFO | 2022+: BC/CONN/SDK/SNAC_SDK yok; 2025: DQC yok |
+| IN-003 | Collation | Biçim hatalı veya sürüm listesinde yok → FAIL; liste yoksa WARN | Yanlış collation setup'ı yarıda keser, sonradan değiştirmek rebuild ister |
+| IN-004 | sa şifre politikası | <12 karakter, 4 sınıftan <3, `"` içeriyor, login adını içeriyor → FAIL | Setup'ın politika hatasını kurulumdan önce yakalar |
+| IN-005 | gMSA bu sunucuda kullanılabilir | `NetIsServiceAccount` false → FAIL | Sunucu gMSA şifre okuyucu grubunda değilse servis başlamaz |
+| IN-006 | Sysadmin hesapları | DBA grubu / Ansible hesabı AD'de çözülemiyor → FAIL | |
+| IN-007 | Instance durumu | Aynı sürüm kurulu → setup atlanır (INFO); farklı sürüm → FAIL | Idempotency; upgrade kapsam dışı |
+| IN-008 | Sürücüler | D/L/T yok → FAIL | |
+| IN-010 | Setup | exit 0 / 3010 değil → FAIL (Detail.txt yolu verilir) | |
+| IN-011 | Setup sonucu | Summary.txt "Final result" Passed değil → FAIL | |
+| IN-012 | Yeniden başlatma | Gerekli → INFO (izin varsa reboot) | |
+| IN-100 | Instance'a bağlantı | Windows auth (Ansible hesabı) ile bağlanılamıyor → FAIL | |
+| IN-101 | Ürün sürümü | Seçilen CU/RTM build değil → FAIL | Slipstream doğrulaması |
+| IN-102 | Edition | Beklenen edition (lab: Developer) değil → FAIL | |
+| IN-103 | Server collation | İstenen değil → FAIL | |
+| IN-104 | Kimlik doğrulama | Mixed değil → FAIL | |
+| IN-105 | sysadmin üyeleri | DBA grubu veya Ansible hesabı yok → FAIL | |
+| IN-106/107/108 | Engine / Agent / SSIS servisi | gMSA, Automatic, Running değil → FAIL | |
+| IN-109 | sa → maximus | Yeniden adlandırma (idempotent, SID 0x01) | Karar |
+| IN-110 | Instant file initialization | Kapalı → WARN | Veri dosyası büyütme performansı |
+| IN-111 | Varsayılan data/log/backup yolları | D/L/D standardı değil → FAIL | |
+| IN-112 | Sistem DB / tempdb yerleşimi | Sistem DB D: dışında, tempdb T: dışında → FAIL | |
+| IN-118 | Collation listesi | INFO; liste `files/collations/<ver>.txt` için dışa aktarılır | IN-003'ün kaynağı |
+| IN-120 | Medya temizliği | Sadece başarılı kurulumda ve `sql_media_cleanup_after_install: true` (prod) | Karar |
