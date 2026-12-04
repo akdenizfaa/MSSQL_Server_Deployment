@@ -1,0 +1,150 @@
+---
+# PHASE 4 - SQL Server kurulumu
+# Önkoşul: aynı play'de sql_connection, sql_precheck ve sql_media çalışmış olmalı (sql_media_result).
+# Akış:
+#   resolve (controller)      IN-001..004  sürüm, özellik, collation, sa şifre politikası
+#   target checks (salt-oku)  IN-005..008  gMSA kullanılabilir mi, sysadmin hesapları, instance durumu, sürücüler
+#   setup                     IN-010..012  ISO mount -> setup.exe (ConfigurationFile + CU slipstream) -> HER DURUMDA dismount
+#   reboot                    (setup 3010 dediyse ve izin varsa)
+#   post-install              IN-100..118  sa -> maximus, sürüm/edition/collation/servis/yol doğrulaması
+#   media cleanup             IN-120       sadece başarılı kurulumda ve sql_media_cleanup_after_install=true ise
+
+- name: Resolve install inputs
+  ansible.builtin.include_tasks: resolve.yml
+
+# become SYSTEM: WinRM ağ oturumunda (Kerberos, delegasyon yok) AD sorguları kimliksiz gider
+# (double-hop) ve gMSA kontrolü yanlış 'kullanılamaz' döner. SYSTEM AD'ye bilgisayar hesabıyla
+# gider; gMSA şifre okuma yetkisi de bilgisayar hesabındadır. Ek yetki/şifre gerekmez.
+- name: Target pre-install checks (IN-005..IN-008)
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', 'Test-SqlInstallTarget.ps1') }}"
+    parameters:
+      PolicyJson: "{{ sql_install_plan | to_json }}"
+  register: sql_install_target
+  become: "{{ sql_install_become_system | bool }}"
+  become_method: ansible.builtin.runas
+  become_user: SYSTEM
+
+- name: Collect target checks
+  ansible.builtin.set_fact:
+    sql_install_checks: "{{ sql_install_checks + sql_install_target.result.checks }}"
+    sql_install_action: "{{ sql_install_target.result.facts.action }}"
+
+- name: Pending reboot without permission to restart (IN-009)
+  ansible.builtin.set_fact:
+    sql_install_checks: >-
+      {{ sql_install_checks | rejectattr('id', 'eq', 'IN-009') | list
+         + [{'id': 'IN-009', 'name': 'Pending reboot before setup', 'status': 'FAIL', 'expected': 'none',
+             'actual': sql_install_target.result.facts.pending_reboot | join(','),
+             'message': 'sql_install_reboot_allowed=false: setup bekleyen reboot ile çalışmaz, planlı reboot gerekir.'}] }}
+  when:
+    - sql_install_action == 'install'
+    - sql_install_target.result.facts.pending_reboot | default([]) | length > 0
+    - not (sql_install_reboot_allowed | bool)
+
+- name: Stop before setup when target checks failed
+  ansible.builtin.include_tasks: report.yml
+  when: sql_install_checks | selectattr('status', 'eq', 'FAIL') | list | length > 0
+
+- name: Restart before setup when Windows has pending operations (new server only)
+  ansible.windows.win_reboot:
+    reboot_timeout: 1800
+    msg: "Pending restart before SQL Server setup (Ansible sql_install)"
+  when:
+    - sql_install_action == 'install'
+    - sql_install_target.result.facts.pending_reboot | default([]) | length > 0
+    - sql_install_reboot_allowed | bool
+
+- name: Install
+  when: sql_install_action == 'install'
+  block:
+    - name: Mount ISO
+      ansible.builtin.include_role:
+        name: sql_media
+        tasks_from: mount
+      vars:
+        sql_media_iso_local_path: "{{ sql_media_result.iso_local_path }}"
+        sql_media_expected_major: "{{ sql_install_matrix.major }}"
+
+    - name: Run SQL Server setup (IN-010..IN-012)
+      ansible.windows.win_powershell:
+        script: "{{ lookup('ansible.builtin.file', 'Invoke-SqlSetup.ps1') }}"
+        parameters:
+          PolicyJson: >-
+            {{ sql_install_plan | combine({
+                 'setup_path': sql_media_mount.setup_path,
+                 'config_dir': (sql_media_result.iso_local_path | win_dirname) ~ '\install'
+               }) | to_json }}
+        sensitive_parameters:
+          - name: SaPassword
+            value: "{{ sql_install_sa_password }}"
+      register: sql_install_setup
+      # Setup da gMSA ve AD gruplarını doğrular -> aynı double-hop nedeniyle SYSTEM.
+      # async yerine senkron (become ile birlikte async lab'da denenmedi); WinRM uzun komutu
+      # alma (receive) döngüsüyle bekler. Süre sınırı: sql_install_timeout_seconds.
+      become: "{{ sql_install_become_system | bool }}"
+      become_method: ansible.builtin.runas
+      become_user: SYSTEM
+      timeout: "{{ sql_install_timeout_seconds | int }}"
+
+    - name: Collect setup checks
+      ansible.builtin.set_fact:
+        sql_install_checks: "{{ sql_install_checks + sql_install_setup.result.checks }}"
+        sql_install_setup_facts: "{{ sql_install_setup.result.facts }}"
+  always:
+    - name: Dismount ISO
+      ansible.builtin.include_role:
+        name: sql_media
+        tasks_from: unmount
+      vars:
+        sql_media_iso_local_path: "{{ sql_media_result.iso_local_path }}"
+
+- name: Stop when setup failed
+  ansible.builtin.include_tasks: report.yml
+  when: sql_install_checks | selectattr('status', 'eq', 'FAIL') | list | length > 0
+
+- name: Restart when setup requires it
+  ansible.windows.win_reboot:
+    reboot_timeout: 1800
+    msg: "SQL Server setup requires a restart (Ansible sql_install)"
+  when:
+    - sql_install_action == 'install'
+    - sql_install_setup_facts.reboot_required | default(false) | bool
+    - sql_install_reboot_allowed | bool
+
+- name: Post-install configuration and verification (IN-100..IN-118)
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', 'Set-SqlPostInstall.ps1') }}"
+    parameters:
+      PolicyJson: >-
+        {{ sql_install_plan | combine({
+             'expected_edition': sql_install_expected_edition,
+             'sa_new_name': sql_install_sa_new_name,
+             'delayed_start': sql_install_delayed_start | map('lower') | list
+           }) | to_json }}
+  register: sql_install_post
+
+- name: Collect post-install checks
+  ansible.builtin.set_fact:
+    sql_install_checks: "{{ sql_install_checks + sql_install_post.result.checks }}"
+    sql_install_collations_found: "{{ sql_install_post.result.facts.collations | default([]) }}"
+
+- name: Remove staged media after successful install (IN-120)
+  when:
+    - sql_media_cleanup_after_install | default(false) | bool
+    - sql_install_checks | selectattr('status', 'eq', 'FAIL') | list | length == 0
+  block:
+    - name: Remove staged media folder
+      ansible.windows.win_file:
+        path: "{{ sql_media_result.iso_local_path | win_dirname }}"
+        state: absent
+
+    - name: Record media cleanup
+      ansible.builtin.set_fact:
+        sql_install_checks: >-
+          {{ sql_install_checks + [{'id': 'IN-120', 'name': 'Staged media removed', 'status': 'PASS',
+             'expected': 'removed (sql_media_cleanup_after_install)', 'actual': sql_media_result.iso_local_path | win_dirname,
+             'message': ''}] }}
+
+- name: Report
+  ansible.builtin.include_tasks: report.yml

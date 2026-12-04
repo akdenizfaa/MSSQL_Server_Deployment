@@ -1,0 +1,29 @@
+---
+# Tüm domain/ortamlarda ORTAK default'lar.
+#
+# Öncelik (Ansible): playbooks/group_vars/all (bu dosya) < inventories/<domain>/<env>/group_vars/sql_targets.yml
+# Yani burada bir default verilir, domain/ortam inventory'si gerekirse aynı değişkeni ezer.
+# Domain'e özgü değerler (gMSA, DBA grubu, medya paylaşımı, realm) BURADA DEĞİL inventory'de.
+
+# ---- WinRM / Kerberos bağlantı modeli ------------------------------------
+# Kimlik bilgisi burada TUTULMAZ: AAP Machine credential'ı (user@REALM) veya lab'de run.sh --ask-pass.
+ansible_connection: winrm
+ansible_winrm_transport: kerberos
+# managed: pywinrm verilen şifreyle kinit'i kendisi yapar (AAP için uygun).
+ansible_winrm_kinit_mode: managed
+# auto -> 5986 açıksa HTTPS, değilse 5985 HTTP (Kerberos mesaj şifrelemesiyle)
+sql_connection_winrm_scheme: auto
+# HTTPS sertifika doğrulaması. Kurumsal CA güvenilir değilse çözüm 'ignore' değil, CA'yı EE'ye eklemek.
+sql_connection_cert_validation: validate
+
+# ---- Kurumsal SQL standartları --------------------------------------------
+# DEFAULT: default instance (survey ile override edilebilir).
+sql_instance_name: MSSQLSERVER
+# DEFAULT: 1433. Kurumsal port standardı teyit edilmedi (IR-3).
+sql_tcp_port: 1433
+sql_binaries_drive: C
+# Kurumsal standart (kullanıcı teyitli): D=data + system DB root, L=log, T=tempdb
+sql_storage_drives:
+  data: D
+  log: L
+  tempdb: T

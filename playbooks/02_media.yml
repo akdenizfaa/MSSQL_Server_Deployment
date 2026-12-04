@@ -5,7 +5,7 @@
 #
 # AAP : Job Template "SQL - 02 Media"  (survey: aap/surveys/02_media.json,
 #       credential: Machine + "SQL Media Share" -> aap/credential_types/sql_media_share.yml)
-# CLI : ansible-playbook -i inventories/<env>/hosts.yml playbooks/02_media.yml --limit <host> \
+# CLI : ansible-playbook -i inventories/<domain>/<nonprod|prod>/hosts.yml playbooks/02_media.yml --limit <host> \
 #         -e sql_version=2022 -e sql_update=latest -e @<media-credential-vars-file>
 # LAB : lab/controller/run.sh 02 -e sql_version=2025 -e sql_update=RTM
 

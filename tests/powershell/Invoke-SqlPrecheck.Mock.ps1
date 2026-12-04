@@ -60,14 +60,15 @@ $matrix = @{
 
 # Sürüme göre beklenen sonuçlar (diğer kontroller tüm sürümlerde aynı)
 $expected = @{
-    '2019' = @{ 'PC-005' = 'INFO'; 'PC-032' = 'FAIL'; 'PC-034' = 'WARN' }
-    '2022' = @{ 'PC-005' = 'PASS'; 'PC-032' = 'WARN'; 'PC-034' = 'INFO' }
-    '2025' = @{ 'PC-005' = 'PASS'; 'PC-032' = 'FAIL'; 'PC-034' = 'WARN' }
+    # PC-030: bekleyen reboot FAIL; hedef instance aynı major ile kuruluysa (2022) WARN (setup çalışmayacak)
+    '2019' = @{ 'PC-005' = 'INFO'; 'PC-030' = 'FAIL'; 'PC-032' = 'FAIL'; 'PC-034' = 'WARN' }
+    '2022' = @{ 'PC-005' = 'PASS'; 'PC-030' = 'WARN'; 'PC-032' = 'WARN'; 'PC-034' = 'INFO' }
+    '2025' = @{ 'PC-005' = 'PASS'; 'PC-030' = 'FAIL'; 'PC-032' = 'FAIL'; 'PC-034' = 'WARN' }
 }
 $common = @{
     'PC-001' = 'PASS'; 'PC-002' = 'PASS'; 'PC-003' = 'PASS'; 'PC-006' = 'PASS'; 'PC-008' = 'PASS'; 'PC-009' = 'PASS'
     'PC-010' = 'PASS'; 'PC-012' = 'PASS'; 'PC-015' = 'WARN'; 'PC-016' = 'FAIL'; 'PC-017' = 'SKIPPED'
-    'PC-030' = 'FAIL'; 'PC-031' = 'PASS'
+    'PC-031' = 'PASS'
 }
 
 $failures = 0

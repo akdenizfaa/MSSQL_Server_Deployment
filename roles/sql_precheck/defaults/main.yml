@@ -19,6 +19,9 @@ sql_precheck_allowed_filesystems: [NTFS, ReFS]
 sql_precheck_recommended_allocation_unit_kb: 64
 
 sql_precheck_fail_on_pending_reboot: true
+# 03_install bunu sql_install_reboot_allowed ile true yapar: kurulum adımı setup'tan ÖNCE yeniden
+# başlatacağı için bekleyen reboot (instance kurulu değilse) INFO olarak raporlanır, durdurmaz.
+sql_precheck_reboot_handled_by_install: false
 sql_precheck_allow_domain_controller: false
 # true -> WARN sonuçları da precheck'i başarısız sayar (PROD için önerilir).
 sql_precheck_fail_on_warning: false

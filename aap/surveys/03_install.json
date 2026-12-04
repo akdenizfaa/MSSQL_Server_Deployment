@@ -1,0 +1,53 @@
+{
+  "name": "SQL - 03 Install",
+  "description": "Bağlantı + precheck + medya + SQL Server kurulumu. Hedef hostlar 'Limit' alanından seçilir. Servis hesabı (gMSA), DBA grubu ve medya ayarları domain/ortam inventory'sinden gelir.",
+  "spec": [
+    {
+      "question_name": "SQL Server sürümü",
+      "variable": "sql_version",
+      "type": "multiplechoice",
+      "required": true,
+      "choices": ["2019", "2022", "2025"],
+      "default": ""
+    },
+    {
+      "question_name": "SQL Server güncellemesi (CU)",
+      "question_description": "latest = sürümün katalogdaki en güncel paketi. RTM = güncellemesiz. Belirli bir paket seçilirse sürüm öneki SQL Server sürümüyle aynı olmalı.",
+      "variable": "sql_update",
+      "type": "multiplechoice",
+      "required": true,
+      "choices": ["latest", "RTM", "2019-CU32", "2019-CU32-KB5128494", "2019-CU32-KB5132745", "2022-CU27", "2022-CU28", "2025-CU10", "2025-CU11"],
+      "default": "latest"
+    },
+    {
+      "question_name": "Instance adı",
+      "question_description": "MSSQLSERVER = default instance.",
+      "variable": "sql_instance_name",
+      "type": "text",
+      "required": true,
+      "min": 1,
+      "max": 16,
+      "default": "MSSQLSERVER"
+    },
+    {
+      "question_name": "Server collation",
+      "question_description": "Kurulumdan önce sürümün geçerli collation listesine karşı doğrulanır.",
+      "variable": "sql_collation",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 128,
+      "default": "Turkish_CI_AS"
+    },
+    {
+      "question_name": "sa şifresi",
+      "question_description": "En az 12 karakter; büyük/küçük harf, rakam, sembolden en az 3'ü; çift tırnak içermez. Kurulumdan sonra sa login'i 'maximus' olarak yeniden adlandırılır.",
+      "variable": "sql_sa_password",
+      "type": "password",
+      "required": true,
+      "min": 12,
+      "max": 128,
+      "default": ""
+    }
+  ]
+}

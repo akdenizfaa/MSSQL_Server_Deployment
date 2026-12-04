@@ -1,0 +1,127 @@
+---
+# Controller tarafı doğrulama (IN-001..IN-006). Hata varsa hedefe dokunmadan durur.
+
+- name: Validate version (IN-001)
+  ansible.builtin.assert:
+    that:
+      - sql_install_version in sql_version_matrix
+      - sql_media_result is defined
+      - sql_media_result.status in ['PASSED', 'PASSED_WITH_WARNINGS']
+    fail_msg: "sql_version geçersiz veya medya hazır değil (sql_media). Sürüm: '{{ sql_install_version }}'"
+    quiet: true
+
+- name: Select version data
+  ansible.builtin.set_fact:
+    sql_install_matrix: "{{ sql_version_matrix[sql_install_version] }}"
+    sql_install_features_requested: "{{ sql_install_features | map('upper') | list }}"
+
+- name: Resolve features (IN-002)
+  ansible.builtin.set_fact:
+    # select/reject: istenen sırayı korur (intersect/difference küme işlemi, sırayı bozar)
+    sql_install_features_final: "{{ sql_install_features_requested | select('in', sql_install_matrix.features_supported) | list }}"
+    sql_install_features_dropped: "{{ sql_install_features_requested | reject('in', sql_install_matrix.features_supported) | list }}"
+
+- name: Load collation list for this version, if present (IN-003)
+  ansible.builtin.set_fact:
+    sql_install_collation_list: >-
+      {{ (lookup('ansible.builtin.file', item, errors='ignore') | default('', true)).splitlines()
+         | map('trim') | reject('equalto', '') | list }}
+  vars:
+    item: "{{ role_path }}/files/collations/{{ sql_install_version }}.txt"
+
+- name: Validate collation (IN-003)
+  ansible.builtin.assert:
+    that:
+      - sql_install_collation is match('^[A-Za-z][A-Za-z0-9_]*$')
+      - sql_install_collation_list | length == 0 or sql_install_collation in sql_install_collation_list
+    fail_msg: >-
+      '{{ sql_install_collation }}' SQL Server {{ sql_install_version }} için geçerli bir collation değil
+      ({{ 'listede yok: roles/sql_install/files/collations/' ~ sql_install_version ~ '.txt'
+          if sql_install_collation_list | length > 0 else 'geçersiz karakter' }}).
+      Örnek: Turkish_CI_AS, SQL_Latin1_General_CP1_CI_AS.
+    quiet: true
+
+# Şifre no_log altında değerlendirilir; dışarıya sadece sağlanmayan KURALLARIN adları çıkar
+# (şifrenin kendisi ya da uzunluğu değil) - operatör neyi düzelteceğini görebilsin.
+- name: Evaluate sa password policy (IN-004)
+  ansible.builtin.set_fact:
+    sql_install_sa_policy_failed: >-
+      {{ [
+           ('en az 12 karakter' if sql_install_sa_password | length < 12 else ''),
+           ('en fazla 128 karakter' if sql_install_sa_password | length > 128 else ''),
+           ('büyük harf / küçük harf / rakam / sembol sınıflarından en az 3' if
+              ([sql_install_sa_password is search('[A-Z]'), sql_install_sa_password is search('[a-z]'),
+                sql_install_sa_password is search('[0-9]'), sql_install_sa_password is search('[^A-Za-z0-9]')]
+               | select | list | length) < 3 else ''),
+           ('çift tırnak (") içermemeli' if '"' in sql_install_sa_password else ''),
+           ('login adını (' ~ sql_install_sa_new_name ~ ') içermemeli'
+              if sql_install_sa_new_name | lower in sql_install_sa_password | lower else '')
+         ] | reject('equalto', '') | list }}
+  no_log: true
+
+- name: Validate sa password policy (IN-004)
+  ansible.builtin.assert:
+    that: sql_install_sa_policy_failed | length == 0
+    fail_msg: "sa şifresi politikaya uymuyor. Sağlanmayan kural(lar): {{ sql_install_sa_policy_failed | join('; ') }}"
+    quiet: true
+
+- name: Validate service account and sysadmins (IN-005)
+  ansible.builtin.assert:
+    that:
+      - sql_domain_netbios | default('') | length > 0
+      - sql_service_gmsa | default('') | length > 0
+      - sql_service_gmsa | length <= 15
+      - sql_dba_group | default('') | length > 0
+      - (ansible_user | default('')) is search('@')
+    fail_msg: >-
+      Domain/hesap ayarları eksik veya hatalı: sql_domain_netbios='{{ sql_domain_netbios | default('') }}',
+      sql_service_gmsa='{{ sql_service_gmsa | default('') }}' (en fazla 15 karakter, şu an {{ (sql_service_gmsa | default('')) | length }}),
+      sql_dba_group='{{ sql_dba_group | default('') }}', ansible_user user@REALM biçiminde olmalı.
+    quiet: true
+
+- name: Build install plan
+  ansible.builtin.set_fact:
+    sql_install_plan:
+      version: "{{ sql_install_version }}"
+      major: "{{ sql_install_matrix.major }}"
+      instance_name: "{{ sql_install_instance_name | upper }}"
+      features: "{{ sql_install_features_final }}"
+      collation: "{{ sql_install_collation }}"
+      service_account: "{{ sql_install_service_account }}"
+      sysadmins: "{{ sql_install_sysadmins | map('trim') | list }}"
+      dirs: "{{ sql_install_dirs }}"
+      pid: "{{ sql_install_pid[sql_install_version] | default('') }}"
+      update_dir: "{{ sql_media_result.update_local_dir }}"
+      setup_log_dir: "C:\\Program Files\\Microsoft SQL Server\\{{ sql_install_matrix.setup_folder }}\\Setup Bootstrap\\Log"
+      is_service: "{{ sql_install_matrix.is_service }}"
+      expected_build: >-
+        {{ sql_media_result.cu.build }}
+    sql_install_checks:
+      - id: IN-001
+        name: Install selection
+        status: PASS
+        expected: "{{ sql_install_version }} {{ sql_install_instance_name }}"
+        actual: "{{ sql_media_result.cu.id }} -> {{ sql_media_result.cu.build }}"
+        message: ""
+      - id: IN-002
+        name: Features
+        status: "{{ 'INFO' if sql_install_features_dropped | length > 0 else 'PASS' }}"
+        expected: "{{ sql_install_features_requested | join(',') }}"
+        actual: "{{ sql_install_features_final | join(',') }}"
+        message: >-
+          {{ ('SQL Server ' ~ sql_install_version ~ ' setup bu özellikleri içermiyor, çıkarıldı: '
+              ~ sql_install_features_dropped | join(',')) if sql_install_features_dropped | length > 0 else '' }}
+      - id: IN-003
+        name: Collation
+        status: "{{ 'PASS' if sql_install_collation_list | length > 0 else 'WARN' }}"
+        expected: "{{ sql_install_collation }}"
+        actual: "{{ 'in list (' ~ sql_install_collation_list | length ~ ')' if sql_install_collation_list | length > 0 else 'format only' }}"
+        message: >-
+          {{ '' if sql_install_collation_list | length > 0 else
+             'Bu sürüm için collation listesi henüz yok; sadece biçim kontrol edildi. Kurulumdan sonra liste üretilir (IN-118).' }}
+      - id: IN-004
+        name: sa password policy
+        status: PASS
+        expected: ">=12, 3 of 4 classes"
+        actual: ok
+        message: ""

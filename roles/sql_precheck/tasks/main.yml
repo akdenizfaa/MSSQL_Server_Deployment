@@ -60,6 +60,7 @@
       instance_name: "{{ sql_precheck_instance_name }}"
       tcp_port: "{{ sql_precheck_tcp_port }}"
       fail_on_pending_reboot: "{{ sql_precheck_fail_on_pending_reboot }}"
+      reboot_handled_by_install: "{{ sql_precheck_reboot_handled_by_install | bool }}"
       allow_domain_controller: "{{ sql_precheck_allow_domain_controller }}"
   register: sql_precheck_raw
 

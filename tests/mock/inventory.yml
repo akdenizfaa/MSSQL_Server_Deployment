@@ -14,3 +14,9 @@ all:
           "2019": { file: SQLServer2019-x64-ENU.iso, sha256: "" }
           "2022": { file: SQLServer2022-x64-ENU.iso, sha256: "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB" }
           "2025": { file: SQLServer2025-x64-ENU.iso, sha256: "" }
+        # Phase 4 (03_install) mock ayarları
+        ansible_user: svc_ansible@CORP.EXAMPLE.COM
+        sql_domain_netbios: CORP
+        sql_service_gmsa: srv_TCorSQLGMSA
+        sql_dba_group: GT_SQLTeam
+        sql_install_become_system: false   # mock: local bağlantıda runas yok

@@ -64,7 +64,7 @@ Collection'ların proje sync'te inmesi için organizasyona bir **Ansible Galaxy 
 ## 4. Project ve Inventory
 
 - **Project:** bu Git repository'si. Source Control Branch = `main` (onaylanmış fazlar).
-- **Inventory:** her ortam için ayrı inventory. Source = *Sourced from a Project*, dosya = `inventories/<env>/hosts.yml`. Yanındaki `group_vars/sql_targets.yml` otomatik yüklenir.
+- **Inventory:** domain başına iki inventory (`nonprod`, `prod`). Source = *Sourced from a Project*, dosya = `inventories/<domain>/<nonprod|prod>/hosts.yml`. Yeni domain: `inventories/_template/` kopyalanır. Yanındaki `group_vars/sql_targets.yml` otomatik yüklenir.
 - `playbooks/group_vars/all/sql_version_matrix.yml` playbook'un yanında olduğu için her job'da otomatik yüklenir.
 
 ## 5. Job Template'ler
@@ -74,9 +74,10 @@ Collection'ların proje sync'te inmesi için organizasyona bir **Ansible Galaxy 
 | SQL - 00 Connectivity Check | `playbooks/00_connectivity_check.yml` | `aap/surveys/00_connectivity_check.json` | *Prompt on launch* |
 | SQL - 01 Precheck | `playbooks/01_precheck.yml` | `aap/surveys/01_precheck.json` | *Prompt on launch* |
 | SQL - 02 Media | `playbooks/02_media.yml` | `aap/surveys/02_media.json` | *Prompt on launch* |
+| SQL - 03 Install | `playbooks/03_install.yml` | `aap/surveys/03_install.json` | *Prompt on launch* |
 
 Ortak ayarlar: Execution Environment = §1, Credential = Machine (§3), Verbosity = 0 (Normal).
-"SQL - 02 Media" ayrıca **SQL Media Share** credential'ını (§7) ister.
+"SQL - 02 Media" ve "SQL - 03 Install" ayrıca **SQL Media Share** credential'ını (§7) ister. 03 Install survey'inde sa şifresi `password` tipinde bir alandır (AAP şifreli saklar, job çıktısında `$encrypted$`).
 
 Survey'i API ile yüklemek için (AAP 2.5+ gateway yolu):
 

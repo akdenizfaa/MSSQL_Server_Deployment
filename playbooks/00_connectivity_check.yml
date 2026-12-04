@@ -2,7 +2,7 @@
 # PHASE 1 - Bağlantı doğrulaması. Hedefte HİÇBİR değişiklik yapmaz.
 #
 # AAP     : Job Template "SQL - 00 Connectivity Check" (survey: aap/surveys/00_connectivity_check.json)
-# CLI     : ansible-playbook -i inventories/dev/hosts.yml playbooks/00_connectivity_check.yml --limit <host> \
+# CLI     : ansible-playbook -i inventories/<domain>/nonprod/hosts.yml playbooks/00_connectivity_check.yml --limit <host> \
 #             -e ansible_user=user@CORP.EXAMPLE.COM -e ansible_password=...
 
 - name: Initialize
