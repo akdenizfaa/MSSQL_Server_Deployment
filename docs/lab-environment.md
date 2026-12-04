@@ -91,6 +91,8 @@ lab/controller/run.sh 02 -e sql_version=2025 -e sql_update=RTM   # medya (svc_sq
 | LABDC01 | **`dc-ready`** (⚠️ gMSA/GT_SQLTeam öncesi; dönülürse `Initialize-LabSqlAccounts.ps1` tekrar çalıştırılır) | 2026-12-03 10:56, kapalı | AD DS + DNS (`lab.internal`), `svc_ansible`, `SQL-Automation-Admins`, DNS forwarder, saat kaynağı |
 
 Geri dönüş sırası: **önce LABDC01 → `dc-ready`, sonra SQLTSTN01 → `lab-ready`**.
+İki snapshot da VM **kapalıyken** alındı: dönüşten sonra VM'i **Power On** yapın (yoksa job CN-003 "WinRM port reachable: none" ile durur).
+LABDC01'i `dc-ready`'ye döndürmek Faz 4 gMSA/grup nesnelerini siler; Faz 4 testleri için sadece SQLTSTN01 döndürülür.
 Tek DC olduğu için DC snapshot'ına dönmek USN rollback riski taşımaz; ikinci bir DC eklenirse bu yöntem kullanılmamalı.
 Kurulum testlerinde (Faz 4) her denemeden sonra SQLTSTN01 `lab-ready`'ye döndürülür.
 
