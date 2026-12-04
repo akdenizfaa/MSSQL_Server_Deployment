@@ -41,21 +41,29 @@
       Örnek: Turkish_CI_AS, SQL_Latin1_General_CP1_CI_AS.
     quiet: true
 
+# Şifre no_log altında değerlendirilir; dışarıya sadece sağlanmayan KURALLARIN adları çıkar
+# (şifrenin kendisi ya da uzunluğu değil) - operatör neyi düzelteceğini görebilsin.
+- name: Evaluate sa password policy (IN-004)
+  ansible.builtin.set_fact:
+    sql_install_sa_policy_failed: >-
+      {{ [
+           ('en az 12 karakter' if sql_install_sa_password | length < 12 else ''),
+           ('en fazla 128 karakter' if sql_install_sa_password | length > 128 else ''),
+           ('büyük harf / küçük harf / rakam / sembol sınıflarından en az 3' if
+              ([sql_install_sa_password is search('[A-Z]'), sql_install_sa_password is search('[a-z]'),
+                sql_install_sa_password is search('[0-9]'), sql_install_sa_password is search('[^A-Za-z0-9]')]
+               | select | list | length) < 3 else ''),
+           ('çift tırnak (") içermemeli' if '"' in sql_install_sa_password else ''),
+           ('login adını (' ~ sql_install_sa_new_name ~ ') içermemeli'
+              if sql_install_sa_new_name | lower in sql_install_sa_password | lower else '')
+         ] | reject('equalto', '') | list }}
+  no_log: true
+
 - name: Validate sa password policy (IN-004)
   ansible.builtin.assert:
-    that:
-      - sql_install_sa_password | length >= 12
-      - sql_install_sa_password | length <= 128
-      - ([sql_install_sa_password is search('[A-Z]'), sql_install_sa_password is search('[a-z]'),
-          sql_install_sa_password is search('[0-9]'), sql_install_sa_password is search('[^A-Za-z0-9]')]
-         | select | list | length) >= 3
-      - '"\"" not in sql_install_sa_password'
-      - sql_install_sa_new_name | lower not in sql_install_sa_password | lower
-    fail_msg: >-
-      sa şifresi politikaya uymuyor: en az 12 karakter; büyük harf, küçük harf, rakam, sembolden en az 3'ü;
-      çift tırnak (") içermemeli; login adını ('{{ sql_install_sa_new_name }}') içermemeli.
+    that: sql_install_sa_policy_failed | length == 0
+    fail_msg: "sa şifresi politikaya uymuyor. Sağlanmayan kural(lar): {{ sql_install_sa_policy_failed | join('; ') }}"
     quiet: true
-  no_log: true
 
 - name: Validate service account and sysadmins (IN-005)
   ansible.builtin.assert:
