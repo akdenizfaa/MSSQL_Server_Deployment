@@ -53,6 +53,25 @@ function Invoke-Sql ([string]$Query) {
 }
 
 try {
+    # Engine service must be running. Automatic + Stopped (e.g. after the post-setup reboot) -> start it
+    # and wait; Manual/Disabled is left alone (a DBA may have stopped it on purpose).
+    $engine = if ($p.instance_name -eq 'MSSQLSERVER') { 'MSSQLSERVER' } else { "MSSQL`$$($p.instance_name)" }
+    $bootTime = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+    $w = Get-CimInstance Win32_Service -Filter "Name='$engine'"
+    $startNote = ''
+    if ($w -and $w.StartMode -eq 'Auto' -and $w.State -ne 'Running') {
+        if ($PSCmdlet.ShouldProcess($engine, 'Start service')) {
+            try {
+                Start-Service -Name $engine -ErrorAction Stop
+                (Get-Service -Name $engine).WaitForStatus('Running', [TimeSpan]::FromSeconds(120))
+                $state.changed = $true
+                $startNote = "service was $($w.State) after boot -> started"
+            } catch {
+                $startNote = "start failed: $($_.Exception.GetBaseException().Message)"
+            }
+        }
+    }
+
     # Engine may still be starting right after setup / reboot
     $opened = $false
     $lastErr = ''
@@ -61,22 +80,23 @@ try {
     }
     if (-not $opened) {
         # Diagnostics so nobody has to log on to the server: engine service + last ERRORLOG lines
-        $engine = if ($p.instance_name -eq 'MSSQLSERVER') { 'MSSQLSERVER' } else { "MSSQL`$$($p.instance_name)" }
         $w = Get-CimInstance Win32_Service -Filter "Name='$engine'"
-        $svcInfo = if ($w) { "$engine $($w.State)/$($w.StartMode) as $($w.StartName) exit=$($w.ExitCode)" } else { "$engine not found" }
+        $svcInfo = if ($w) { "$engine $($w.State)/$($w.StartMode) as $($w.StartName) exit=$($w.ExitCode)/$($w.ServiceSpecificExitCode) $startNote" } else { "$engine not found" }
+        # Service Control Manager events for this service since boot (logon failure 7038/7041, start failure 7000/7024...)
+        $scm = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Service Control Manager'; StartTime = $bootTime } -ErrorAction SilentlyContinue |
+            Where-Object { ($_.Level -le 3) -and (($_.Message -match [regex]::Escape($engine)) -or ($_.Message -match 'SQL Server \(')) } |
+            Select-Object -First 3 | ForEach-Object { "[$($_.Id)] $(($_.Message -replace '\s+', ' ').Substring(0, [math]::Min(220, ($_.Message -replace '\s+', ' ').Length)))" })
         $log = ''
-        $logDir = Get-ChildItem 'C:\Program Files\Microsoft SQL Server' -Directory -Filter "MSSQL*.$($p.instance_name)" -ErrorAction SilentlyContinue |
-            ForEach-Object { Join-Path $_.FullName 'MSSQL\Log\ERRORLOG' } | Where-Object { Test-Path $_ } | Select-Object -First 1
-        if (-not $logDir) {
-            $logDir = Get-ChildItem "$($p.dirs.system_root)" -Directory -Filter "MSSQL*.$($p.instance_name)" -ErrorAction SilentlyContinue |
-                ForEach-Object { Join-Path $_.FullName 'MSSQL\Log\ERRORLOG' } | Where-Object { Test-Path $_ } | Select-Object -First 1
-        }
+        # ERRORLOG lives under the system DB root (INSTALLSQLDATADIR, D:) - look there first
+        $logDir = @("$($p.dirs.system_root)", 'C:\Program Files\Microsoft SQL Server') | ForEach-Object {
+            Get-ChildItem $_ -Directory -Filter "MSSQL*.$($p.instance_name)" -ErrorAction SilentlyContinue |
+                ForEach-Object { Join-Path $_.FullName 'MSSQL\Log\ERRORLOG' } } | Where-Object { Test-Path $_ } | Select-Object -First 1
         if ($logDir) { $log = (Get-Content $logDir -Tail 6 -ErrorAction SilentlyContinue | ForEach-Object { $_.Substring([math]::Min(23, $_.Length)).Trim() }) -join ' | ' }
         Add-Check 'IN-100' 'Connect to instance' 'FAIL' "$server (Windows auth)" "cannot connect: $lastErr" `
-            "Servis: $svcInfo. ERRORLOG: $(if ($log) { $log } else { 'bulunamadı' })"
+            "Servis: $svcInfo. SCM: $(if ($scm) { $scm -join ' | ' } else { 'kayıt yok' }). ERRORLOG ($logDir): $(if ($log) { $log } else { 'bulunamadı' })"
         return
     }
-    Add-Check 'IN-100' 'Connect to instance' 'PASS' "$server (Windows auth)" "as $env:USERDOMAIN\$env:USERNAME"
+    Add-Check 'IN-100' 'Connect to instance' 'PASS' "$server (Windows auth)" "as $env:USERDOMAIN\$env:USERNAME" $startNote
 
     $sp = (Invoke-Sql @"
 SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(64)) AS v, CAST(SERVERPROPERTY('Edition') AS nvarchar(128)) AS e,
@@ -129,8 +149,19 @@ SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(64)) AS v, CAST(SERVERP
             Add-Check $s[0] $s[1] $(if ($s[0] -eq 'IN-108') { 'INFO' } else { 'FAIL' }) "$($p.service_account), Auto, Running" "$($s[2]) not installed"
             continue
         }
+        $note = ''
+        if ($w.StartMode -eq 'Auto' -and $w.State -ne 'Running' -and $PSCmdlet.ShouldProcess($s[2], 'Start service')) {
+            # Agent / SSIS do not always come up after the post-setup reboot when the engine was late
+            try {
+                Start-Service -Name $s[2] -ErrorAction Stop
+                (Get-Service -Name $s[2]).WaitForStatus('Running', [TimeSpan]::FromSeconds(60))
+                $state.changed = $true
+                $note = "was $($w.State) -> started"
+            } catch { $note = "start failed: $($_.Exception.GetBaseException().Message)" }
+            $w = Get-CimInstance Win32_Service -Filter "Name='$($s[2])'"
+        }
         $ok = (Test-Equal $w.StartName $p.service_account) -and $w.StartMode -eq 'Auto' -and $w.State -eq 'Running'
-        Add-Check $s[0] $s[1] $(if ($ok) { 'PASS' } else { 'FAIL' }) "$($p.service_account), Auto, Running" "$($w.StartName), $($w.StartMode), $($w.State)"
+        Add-Check $s[0] $s[1] $(if ($ok) { 'PASS' } else { 'FAIL' }) "$($p.service_account), Auto, Running" "$($w.StartName), $($w.StartMode), $($w.State)" $note
     }
 
     # IN-110 instant file initialization
