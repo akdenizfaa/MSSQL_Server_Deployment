@@ -1,7 +1,7 @@
 # PHASE 3 – Offline kurulum medyası
 
 **Tarih:** 2026-12-03
-**Durum:** Mock testlerden ve **gerçek lab ortamında** (RTM) geçti. CU'lu lab testi CU paketi konunca yapılacak. **Onay bekleniyor (PR).**
+**Durum:** Mock testlerden ve **gerçek lab ortamında** geçti: 2025 RTM (+ idempotency), 2019/2022/2025 `latest` CU. **Onay bekleniyor (PR).**
 
 ## 1. Alınan kararlar
 
@@ -105,7 +105,17 @@ paylaşım `\\192.168.100.1\SQLSetup$` (`AKDENIZF\svc_sqlmedia`, `lab/host/New-L
 - `ignored=0`: Faz 1 port probe düzeltmesi gerçek ortamda da doğrulandı.
 - Lab hazırlığında bulunan hata: `New-LocalUser -Description` en fazla 48 karakter (düzeltildi, `4a7719b`).
 
-**Henüz test edilmeyen:** CU'lu yol (MD-008..011) gerçek pakette. R-4 (paket exe'sinin sürüm alanı) bu testle kapanacak.
+**CU'lu gerçek lab testi (2026-12-04)**: `sql_update=latest`, paketler operatör tarafından indirildi.
+
+| Sürüm | Paket | MD-009 imza | MD-010 paket sürümü | MD-011 SHA256 (KB ile) | MD-014 setup.exe | Sonuç |
+|---|---|---|---|---|---|---|
+| 2019 | 2019-CU32-KB5132745 | Valid / Microsoft | 15.0.4510.2 | 98B54010… ✅ | 15.0.2000.5 | PASSED 15/15 |
+| 2022 | 2022-CU28 (KB5125472) | Valid / Microsoft | 16.0.4325.4 | 0C0FDE78… ✅ | 16.0.1000.6 | PASSED |
+| 2025 | 2025-CU11 (KB5129223) | Valid / Microsoft | 17.0.5065.9 | 7BA23981… ✅ | 17.0.1000.7 | PASSED (ISO `present`, sadece CU kopyalandı) |
+
+- **R-4 kapandı:** paket exe'sinin dosya ve ürün sürümü ürün build'ini taşıyor (ör. `file=16.0.4325.4`). MD-010 doğru alanı okuyor.
+- setup.exe sürümleri katalogdaki `rtm_build` değerleriyle aynı.
+- SQLTSTN01'de `C:\SQLMedia\<ver>` altında 3 ISO + 3 paket hazır (Faz 4 bunları kullanacak).
 
 ## 7. Riskler / açık konular
 
@@ -113,6 +123,6 @@ paylaşım `\\192.168.100.1\SQLSetup$` (`AKDENIZF\svc_sqlmedia`, `lab/host/New-L
 |---|---|---|---|
 | R-1 | 1219 "multiple connections": hedefte aynı dosya sunucusuna farklı kimlikle açık bir bağlantı varsa | MD-002 FAIL (açıklamalı) | Kurumsal sunucularda nadir; mesaj çözümü söylüyor |
 | R-2 | Staging medyası C:'de kalır (~1.5–2.5 GB / sürüm) | Disk | Faz 4'te `sql_media_cleanup_after_install` (default true) önerilecek |
-| R-3 | Lab: Evaluation/Developer medya | Faz 4 edition/PID | Faz 4'te karar: Developer PID |
-| R-4 | MD-010 paketin dosya sürümünü okuyor; Microsoft paket exe'sinde farklı bir sürüm alanı kullanırsa | Yanlış FAIL | Gerçek lab testinde doğrulanacak |
+| R-3 | Lab: Evaluation/Developer medya | Faz 4 edition/PID | **Karar (2026-12-04): lab = Developer edition.** 2019 Eval ISO'su ücretsiz Developer seçimine izin verir; Faz 4'te parametreyle sabitlenecek |
+| R-4 | ~~MD-010 paket sürüm alanı~~ | — | **Kapandı:** 3 gerçek pakette doğrulandı |
 | IR-1 | DEV/TEST/UAT/PROD medya paylaşımı ve medya hesabı | 02_media bu ortamlarda çalışmaz | Bilgi bekleniyor |
