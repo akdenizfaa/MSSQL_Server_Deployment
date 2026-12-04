@@ -25,7 +25,7 @@ param (
 $ErrorActionPreference = 'Stop'
 $p = $PolicyJson | ConvertFrom-Json
 $checks = [System.Collections.Generic.List[object]]::new()
-$facts = [ordered]@{ exit_code = $null; final_result = ''; reboot_required = $false; log_folder = ''; config_file = '' }
+$facts = [ordered]@{ exit_code = $null; final_result = ''; reboot_required = $false; log_folder = ''; config_file = ''; exit_message = ''; exception = ''; failed_rules = @() }
 $state = @{ changed = $false }
 
 function Add-Check {
@@ -110,6 +110,11 @@ try {
     if (Test-Path $summary) {
         $text = Get-Content $summary -Raw
         if ($text -match 'Final result:\s*(.+)') { $final = $Matches[1].Trim() }
+        # Failure details so the operator does not need to log on to the server
+        if ($text -match 'Exit message:\s*(.+)') { $facts.exit_message = $Matches[1].Trim() }
+        if ($text -match '(?s)Exception summary:.*?Message:\s*\r?\n\s*(.+?)\r?\n') { $facts.exception = $Matches[1].Trim() }
+        $facts.failed_rules = @([regex]::Matches($text, '(?m)^\s*Rule name:\s*(\S+)\s*\r?\n(?:.*\r?\n){0,3}?\s*Rule result:\s*Failed') |
+            ForEach-Object { $_.Groups[1].Value })
         # "Final result: Passed but reboot required, see logs for details"
         if ($final -match '(?i)reboot required') { $facts.reboot_required = $true }
         $folder = Get-ChildItem $p.setup_log_dir -Directory | Where-Object { $_.LastWriteTime -ge $started.AddMinutes(-1) } |
@@ -121,7 +126,8 @@ try {
 
     $ok = $code -in 0, 3010
     Add-Check 'IN-010' 'SQL Server setup' $(if ($ok) { 'PASS' } else { 'FAIL' }) 'exit 0 / 3010' "exit $code in $minutes min" `
-        $(if (-not $ok) { "Setup başarısız. Ayrıntı: $($facts.log_folder)\Detail.txt" } else { '' })
+        $(if (-not $ok) { ("Setup başarısız: {0} {1} {2} Ayrıntı: {3}\Detail.txt" -f $facts.exit_message, $facts.exception,
+            $(if ($facts.failed_rules) { "Kural(lar): $($facts.failed_rules -join ',')." } else { '' }), $facts.log_folder) } else { '' })
     Add-Check 'IN-011' 'Setup final result' $(if ($final -match '^Passed') { 'PASS' } elseif ($final) { 'FAIL' } else { 'WARN' }) 'Passed' $(if ($final) { $final } else { 'Summary.txt not found' })
     Add-Check 'IN-012' 'Restart required' $(if ($facts.reboot_required) { 'INFO' } else { 'PASS' }) 'no' $(if ($facts.reboot_required) { 'yes' } else { 'no' })
 }
