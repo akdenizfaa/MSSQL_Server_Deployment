@@ -47,5 +47,8 @@ sql_install_expected_edition: ""
 # DEFAULT: true. Neden: yeni kurulan, henüz kullanılmayan sunucu; yarım kalmış kurulum riskini kapatır.
 sql_install_reboot_allowed: true
 
-# Kurulum süresi sınırı (saniye) - setup async çalışır
+# gMSA kontrolü ve setup SYSTEM olarak çalışır (WinRM double-hop). Sadece mock testlerde false.
+sql_install_become_system: true
+
+# Kurulum süresi sınırı (saniye)
 sql_install_timeout_seconds: 5400

@@ -19,3 +19,4 @@ all:
         sql_domain_netbios: CORP
         sql_service_gmsa: srv_TCorSQLGMSA
         sql_dba_group: GT_SQLTeam
+        sql_install_become_system: false   # mock: local bağlantıda runas yok

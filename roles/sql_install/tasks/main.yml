@@ -12,12 +12,18 @@
 - name: Resolve install inputs
   ansible.builtin.include_tasks: resolve.yml
 
+# become SYSTEM: WinRM ağ oturumunda (Kerberos, delegasyon yok) AD sorguları kimliksiz gider
+# (double-hop) ve gMSA kontrolü yanlış 'kullanılamaz' döner. SYSTEM AD'ye bilgisayar hesabıyla
+# gider; gMSA şifre okuma yetkisi de bilgisayar hesabındadır. Ek yetki/şifre gerekmez.
 - name: Target pre-install checks (IN-005..IN-008)
   ansible.windows.win_powershell:
     script: "{{ lookup('ansible.builtin.file', 'Test-SqlInstallTarget.ps1') }}"
     parameters:
       PolicyJson: "{{ sql_install_plan | to_json }}"
   register: sql_install_target
+  become: "{{ sql_install_become_system | bool }}"
+  become_method: ansible.builtin.runas
+  become_user: SYSTEM
 
 - name: Collect target checks
   ansible.builtin.set_fact:
@@ -52,8 +58,13 @@
           - name: SaPassword
             value: "{{ sql_install_sa_password }}"
       register: sql_install_setup
-      async: "{{ sql_install_timeout_seconds }}"
-      poll: 30
+      # Setup da gMSA ve AD gruplarını doğrular -> aynı double-hop nedeniyle SYSTEM.
+      # async yerine senkron (become ile birlikte async lab'da denenmedi); WinRM uzun komutu
+      # alma (receive) döngüsüyle bekler. Süre sınırı: sql_install_timeout_seconds.
+      become: "{{ sql_install_become_system | bool }}"
+      become_method: ansible.builtin.runas
+      become_user: SYSTEM
+      timeout: "{{ sql_install_timeout_seconds | int }}"
 
     - name: Collect setup checks
       ansible.builtin.set_fact:

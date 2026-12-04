@@ -37,10 +37,11 @@ public static extern int NetIsServiceAccount(string ServerName, string AccountNa
 $svc = [string]$policy.service_account
 $isSvc = $false
 $rc = [SqlInstall.NetApi]::NetIsServiceAccount($null, $svc, [ref]$isSvc)
+$who = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 if ($rc -eq 0 -and $isSvc) {
-    Add-Check 'IN-005' 'gMSA usable on host' 'PASS' $svc 'usable'
+    Add-Check 'IN-005' 'gMSA usable on host' 'PASS' $svc "usable (checked as $who)"
 } else {
-    Add-Check 'IN-005' 'gMSA usable on host' 'FAIL' $svc "not usable (rc=$rc)" `
+    Add-Check 'IN-005' 'gMSA usable on host' 'FAIL' $svc "not usable (rc=$rc, as $who)" `
         "Hesap yok ya da bu sunucu gMSA şifresini okuyabilen grupta değil. Gruba eklendiyse bilet yenilenmeli: reboot veya 'klist purge -li 0x3e7'."
 }
 
