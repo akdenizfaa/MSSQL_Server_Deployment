@@ -14,7 +14,7 @@ onaydan sonra pull request ile `main`'e merge edilir.
 | 1 | İskelet + bağlantı (WinRM/Kerberos) | Onaylandı (PR #1) |
 | 2 | Precheck (sürüme duyarlı) | Onaylandı (PR #1) |
 | 3 | Offline medya: ISO + seçilebilir CU, hash/imza doğrulama | Onaylandı (PR #2) |
-| 4 | Kurulum: gMSA, Mixed mode, D/L/T, CU slipstream, sa → maximus | **Geliştiriliyor** |
+| 4 | Kurulum: gMSA, Mixed mode, D/L/T, CU slipstream, sa → maximus, Delayed Start | **Onay bekliyor** |
 | 5+ | Konfigürasyon... | Başlamadı |
 
 ## Desteklenen kombinasyonlar
@@ -34,6 +34,7 @@ Veri: `playbooks/group_vars/all/sql_version_matrix.yml`
 |---|---|---|
 | `playbooks/00_connectivity_check.yml` | FQDN/DNS, WinRM port tespiti, Kerberos oturum, admin, domain, saat farkı, (ops.) medya paylaşımı | Yok |
 | `playbooks/01_precheck.yml` | Bağlantı + seçilen SQL sürümüne göre OS/.NET/donanım, D-L-T diskleri, pending reboot, mevcut instance/sürüm çakışması, port | Yok |
+| `playbooks/03_install.yml` | Bağlantı + precheck + medya + kurulum (gMSA, Mixed, D/L/T, CU slipstream), sa → maximus, servisler Delayed Start, prod'da medya temizliği | SQL Server kurulur |
 | `playbooks/02_media.yml` | Medya paylaşımından (salt-okuma medya hesabı) ISO + seçilen CU'yu `C:\SQLMedia\<ver>` altına kopyalar; SHA256, imza, sürüm; ISO mount → setup.exe sürümü → dismount | Medya kopyası |
 
 ## Dizin yapısı
@@ -68,4 +69,4 @@ ansible-playbook -i inventories/<domain>/nonprod/hosts.yml playbooks/01_precheck
 ```
 
 AAP kurulumu: [docs/aap-setup.md](docs/aap-setup.md) · Kontrol kataloğu: [docs/checks.md](docs/checks.md) ·
-Faz raporları: [1–2](docs/phase-1-2-report.md), [3](docs/phase-3-report.md) · Lab: [docs/lab-environment.md](docs/lab-environment.md)
+Faz raporları: [1–2](docs/phase-1-2-report.md), [3](docs/phase-3-report.md), [4](docs/phase-4-report.md) · Lab: [docs/lab-environment.md](docs/lab-environment.md)
