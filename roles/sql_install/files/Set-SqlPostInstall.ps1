@@ -142,7 +142,23 @@ SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(64)) AS v, CAST(SERVERP
 
     # IN-106..108 services
     $svcNames = if ($p.instance_name -eq 'MSSQLSERVER') { @('MSSQLSERVER', 'SQLSERVERAGENT') } else { @("MSSQL`$$($p.instance_name)", "SQLAgent`$$($p.instance_name)") }
-    $list = @(@('IN-106', 'Engine service', $svcNames[0]), @('IN-107', 'Agent service', $svcNames[1]), @('IN-108', 'Integration Services service', $p.is_service))
+    $list = @(@('IN-106', 'Engine service', $svcNames[0], 'engine'), @('IN-107', 'Agent service', $svcNames[1], 'agent'), @('IN-108', 'Integration Services service', $p.is_service, 'is'))
+    $delayed = @($p.delayed_start)
+
+    # IN-113 Automatic (Delayed Start) for the configured services (setup cannot set it)
+    foreach ($s in $list) {
+        $w = Get-CimInstance Win32_Service -Filter "Name='$($s[2])'"
+        if (-not $w) { continue }
+        $want = $delayed -contains $s[3]
+        $is = [bool]$w.DelayedAutoStart
+        if ($want -ne $is -and $PSCmdlet.ShouldProcess($s[2], "Start type -> $(if ($want) { 'delayed-auto' } else { 'auto' })")) {
+            $out = & sc.exe config $s[2] start= $(if ($want) { 'delayed-auto' } else { 'auto' }) 2>&1
+            if ($LASTEXITCODE -eq 0) { $state.changed = $true; $is = $want } else { $facts["sc_$($s[3])"] = ($out -join ' ') }
+        }
+        Add-Check 'IN-113' "Start type: $($s[2])" $(if ($want -eq $is) { 'PASS' } else { 'FAIL' }) `
+            $(if ($want) { 'Automatic (Delayed Start)' } else { 'Automatic' }) $(if ($is) { 'Automatic (Delayed Start)' } else { 'Automatic' })
+    }
+
     foreach ($s in $list) {
         $w = Get-CimInstance Win32_Service -Filter "Name='$($s[2])'"
         if (-not $w) {

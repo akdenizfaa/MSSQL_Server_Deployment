@@ -8,3 +8,5 @@
 Liste ilk kurulumdan sonra otomatik üretilir: 03_install job'u sonunda `sql_install_collations`
 artifact'ı olarak döner (IN-118). Lab'de `lab/controller/run.sh 03` bunu `lab/logs/collations-<ver>.txt`
 dosyasına yazar; dosya buraya kopyalanıp commit edilir.
+
+Mevcut listeler (lab, 2026-12-04/05): 2019 = 5508, 2022 = 5508 (2019 ile aynı), 2025 = 5540 (+32 `Chinese_*_160_*_UTF8`).

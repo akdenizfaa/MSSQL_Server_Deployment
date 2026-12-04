@@ -91,5 +91,6 @@ ISO seçimi ortamın `sql_media_iso`'sundan, güncelleme `playbooks/group_vars/a
 | IN-110 | Instant file initialization | Kapalı → WARN | Veri dosyası büyütme performansı |
 | IN-111 | Varsayılan data/log/backup yolları | D/L/D standardı değil → FAIL | |
 | IN-112 | Sistem DB / tempdb yerleşimi | Sistem DB D: dışında, tempdb T: dışında → FAIL | |
+| IN-113 | Servis başlatma türü | `sql_install_delayed_start` (default: engine, is) Automatic (Delayed Start) değil → ayarlanır; ayarlanamazsa FAIL | Lab: reboot sonrası gMSA'lı engine kendiliğinden başlamadı |
 | IN-118 | Collation listesi | INFO; liste `files/collations/<ver>.txt` için dışa aktarılır | IN-003'ün kaynağı |
 | IN-120 | Medya temizliği | Sadece başarılı kurulumda ve `sql_media_cleanup_after_install: true` (prod) | Karar |

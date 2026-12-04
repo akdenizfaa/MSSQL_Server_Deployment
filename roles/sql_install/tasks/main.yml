@@ -119,7 +119,8 @@
       PolicyJson: >-
         {{ sql_install_plan | combine({
              'expected_edition': sql_install_expected_edition,
-             'sa_new_name': sql_install_sa_new_name
+             'sa_new_name': sql_install_sa_new_name,
+             'delayed_start': sql_install_delayed_start | map('lower') | list
            }) | to_json }}
   register: sql_install_post
 
