@@ -24,8 +24,8 @@
 param (
     [string]$MediaPath = 'D:\VMWAREs\SQLSetup',
     # default: the 'latest' entry of each version in sql_update_catalog.yml
-    [ValidateSet('2019-CU32', '2019-CU32-GDR', '2022-CU27', '2022-CU28', '2025-CU10', '2025-CU11')]
-    [string[]]$Update = @('2019-CU32-GDR', '2022-CU28', '2025-CU11')
+    [ValidateSet('2019-CU32', '2019-CU32-KB5128494', '2019-CU32-KB5132745', '2022-CU27', '2022-CU28', '2025-CU10', '2025-CU11')]
+    [string[]]$Update = @('2019-CU32-KB5132745', '2022-CU28', '2025-CU11')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,7 +35,8 @@ $ProgressPreference = 'SilentlyContinue'
 # Same data as sql_update_catalog.yml (+ Download Center URLs verified 2026-12-03)
 $catalog = @{
     '2019-CU32'     = @{ Ver = '2019'; Kb = 'KB5054833'; Build = '15.0.4430.1'; FileVersion = '2019.150.4430.1'; File = 'SQLServer2019-KB5054833-x64.exe'; Dc = $null }
-    '2019-CU32-GDR' = @{ Ver = '2019'; Kb = 'KB5128494'; Build = '15.0.4500.2'; FileVersion = '2019.150.4500.2'; File = 'SQLServer2019-KB5128494-x64.exe'
+    '2019-CU32-KB5132745' = @{ Ver = '2019'; Kb = 'KB5132745'; Build = '15.0.4510.2'; FileVersion = '2019.150.4510.2'; File = 'SQLServer2019-KB5132745-x64.exe'; Dc = $null }
+    '2019-CU32-KB5128494' = @{ Ver = '2019'; Kb = 'KB5128494'; Build = '15.0.4500.2'; FileVersion = '2019.150.4500.2'; File = 'SQLServer2019-KB5128494-x64.exe'
                          Dc = 'https://download.microsoft.com/download/b86faf06-5605-4095-bbc6-df92fe14509d/SQLServer2019-KB5128494-x64.exe' }
     '2022-CU27'     = @{ Ver = '2022'; Kb = 'KB5104824'; Build = '16.0.4295.3'; FileVersion = '2022.160.4295.3'; File = 'SQLServer2022-KB5104824-x64.exe'
                          Dc = 'https://download.microsoft.com/download/a89001cb-9c99-48d3-9f14-ded054b35fe4/SQLServer2022-KB5104824-x64.exe' }

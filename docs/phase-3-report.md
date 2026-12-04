@@ -62,20 +62,23 @@ Klasörde başka paket olmadığı için setup'ın başka bir CU seçme ihtimali
 | `sql_media_staging_root` | `C:\SQLMedia` | role default | **Assumption:** C:'de yer var (MD-005 kontrol eder). **Neden:** D/L/T veri diskleri, standart dışı kullanılmaz |
 | `sql_media_free_space_margin_gb` | 2 | role default | |
 
-## 5. Microsoft'tan doğrulanan CU bilgileri (2026-12-03)
+## 5. Microsoft'tan doğrulanan CU bilgileri (2026-12-04)
 
 | Katalog kaydı | KB | Build | Dosya | Yayın |
 |---|---|---|---|---|
 | 2019-CU32 | KB5054833 | 15.0.4430.1 | SQLServer2019-KB5054833-x64.exe | 2025-02-27 |
-| **2019-CU32-GDR** (latest) | KB5128494 | 15.0.4500.2 | SQLServer2019-KB5128494-x64.exe | 2026-10-13 |
+| 2019-CU32-KB5128494 | KB5128494 | 15.0.4500.2 | SQLServer2019-KB5128494-x64.exe | 2026-10-13 |
+| **2019-CU32-KB5132745** (latest) | KB5132745 | 15.0.4510.2 | SQLServer2019-KB5132745-x64.exe | 2026-11-10 |
 | 2022-CU27 | KB5104824 | 16.0.4295.3 | SQLServer2022-KB5104824-x64.exe | 2026-09-15 |
 | **2022-CU28** (latest) | KB5125472 | 16.0.4325.4 | SQLServer2022-KB5125472-x64.exe | 2026-11-12 |
 | 2025-CU10 | KB5125471 | 17.0.5035.5 | SQLServer2025-KB5125471-x64.exe | 2026-10-22 |
 | **2025-CU11** (latest) | KB5129223 | 17.0.5065.9 | SQLServer2025-KB5129223-x64.exe | 2026-11-12 |
 
 SQL Server 2019 için CU32 son CU'dur. Sonrasında yalnızca CU32 tabanlı güvenlik güncellemeleri (GDR) çıkıyor.
-Microsoft CU paketleri için SHA256 yayınlamadığı için bütünlük **Authenticode imzası + dosya sürümü** ile
-doğrulanır (MD-009/010).
+SQL Server 2019 için CU32 son CU'dur; sonrasında CU32 tabanlı aylık güvenlik güncellemeleri çıkıyor
+(ad şeması `<ver>-CU<n>-<KB>`). **Düzeltme (2026-12-04):** ilk taslakta "Microsoft CU için SHA256
+yayınlamıyor" yazılmıştı; yanlış. KB sayfalarının "File hash information" tablosunda var. Tüm kayıtlara
+SHA256 eklendi; MD-011 artık gerçek hash karşılaştırması yapıyor, katalogda hash yoksa WARN veriyor.
 
 ## 6. Test sonuçları
 

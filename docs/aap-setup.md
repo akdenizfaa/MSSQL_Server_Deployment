@@ -121,7 +121,7 @@ Paylaşım yerleşimi:
 ```
 \\fileserver\SQLMedia$\
   SQLServer2019-...iso  SQLServer2022-...iso  SQLServer2025-...iso
-  Updates\2019\SQLServer2019-KB5128494-x64.exe
+  Updates\2019\SQLServer2019-KB5132745-x64.exe
   Updates\2022\SQLServer2022-KB5125472-x64.exe
   Updates\2025\SQLServer2025-KB5129223-x64.exe
 ```

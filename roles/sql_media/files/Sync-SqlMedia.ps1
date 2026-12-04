@@ -199,13 +199,15 @@ try {
                 $(if (-not $verOk) { "Paket kataloğdaki $($upd.id) ($($upd.kb)) değil. Paylaşımdaki dosyayı veya kataloğu kontrol edin." } else { '' })
 
             $facts.update_sha256 = $u.hash
+            $hashOk = $true
             if ($upd.sha256) {
-                $ok = $u.hash -eq ([string]$upd.sha256).ToUpperInvariant()
-                Add-Check 'MD-011' 'Update SHA256' $(if ($ok) { 'PASS' } else { 'FAIL' }) $upd.sha256 $u.hash
+                $hashOk = $u.hash -eq ([string]$upd.sha256).ToUpperInvariant()
+                Add-Check 'MD-011' 'Update SHA256' $(if ($hashOk) { 'PASS' } else { 'FAIL' }) $upd.sha256 $u.hash `
+                    $(if (-not $hashOk) { 'Hash KB sayfasındakiyle uyuşmuyor: paket bozuk veya farklı. Yerel kopya silindi.' } else { '' })
             } else {
-                Add-Check 'MD-011' 'Update SHA256' 'INFO' 'not published by Microsoft' $u.hash 'Bütünlük imza (MD-009) ve sürüm (MD-010) ile doğrulandı.'
+                Add-Check 'MD-011' 'Update SHA256' 'WARN' 'defined in sql_update_catalog' $u.hash 'Katalogda hash yok: KB sayfasındaki SHA256 kataloğa eklenmeli. Şimdilik imza (MD-009) ve sürüm (MD-010) ile doğrulandı.'
             }
-            if (-not ($sigOk -and $verOk)) { Remove-Item -LiteralPath $u.path -Force }
+            if (-not ($sigOk -and $verOk -and $hashOk)) { Remove-Item -LiteralPath $u.path -Force }
         }
     }
 }

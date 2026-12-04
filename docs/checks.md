@@ -57,9 +57,9 @@ ISO seçimi ortamın `sql_media_iso`'sundan, güncelleme `playbooks/group_vars/a
 | MD-006 | ISO yerelde | Yoksa kopyalar (`.partial` → doğrulama → ad değişimi); aynı boyut + geçerli hash → `present` | İdempotency |
 | MD-007 | ISO SHA256 | Uyuşmuyor → FAIL ve yerel kopya silinir; inventory'de hash yok → WARN (`sql_media_require_checksum: true` ile FAIL) | Bozuk/yanlış medya |
 | MD-008 | Güncelleme paketi yerelde | MD-006 ile aynı mantık | |
-| MD-009 | Paket imzası | Geçerli değil veya Microsoft Corporation değil → FAIL | Microsoft CU için SHA256 yayınlamıyor |
+| MD-009 | Paket imzası | Geçerli değil veya Microsoft Corporation değil → FAIL | Hash'e ek ikinci kontrol |
 | MD-010 | Paket sürümü | Dosya/ürün sürümü katalogdaki build veya file_version değil → FAIL | Yanlış KB dosyası |
-| MD-011 | Paket SHA256 | Katalogda hash varsa uyuşmazlık → FAIL; yoksa INFO | Kurum kendi hash'ini ekleyebilir |
+| MD-011 | Paket SHA256 | KB'deki hash ile uyuşmazlık → FAIL; katalogda hash yoksa WARN | Microsoft KB'de yayınlıyor |
 | MD-012 | Artık mount | Önceki çalıştırmadan bağlı kalmışsa dismount → INFO | İptal edilen job temizliği |
 | MD-013 | ISO mount + setup.exe | Mount olmuyor / setup.exe yok → FAIL | |
 | MD-014 | setup.exe major sürümü | Seçilen sürümün major'ı değil (15/16/17) → FAIL | Yanlış ISO tanımı |

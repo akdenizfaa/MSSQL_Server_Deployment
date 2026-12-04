@@ -17,7 +17,7 @@
       "variable": "sql_update",
       "type": "multiplechoice",
       "required": true,
-      "choices": ["latest", "RTM", "2019-CU32", "2019-CU32-GDR", "2022-CU27", "2022-CU28", "2025-CU10", "2025-CU11"],
+      "choices": ["latest", "RTM", "2019-CU32", "2019-CU32-KB5128494", "2019-CU32-KB5132745", "2022-CU27", "2022-CU28", "2025-CU10", "2025-CU11"],
       "default": "latest"
     }
   ]

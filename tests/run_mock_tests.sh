@@ -11,7 +11,7 @@ FAILED=0
 echo "== 1) PowerShell parse + mock run =="
 if command -v pwsh >/dev/null; then
   pwsh -NoProfile -File tests/powershell/Invoke-SqlPrecheck.Mock.ps1 -Script "$ROOT/roles/sql_precheck/files/Invoke-SqlPrecheck.ps1" | tail -1
-  pwsh -NoProfile -File tests/powershell/Sync-SqlMedia.Mock.ps1 -Script "$ROOT/roles/sql_media/files/Sync-SqlMedia.ps1" | grep -v "^What if" | tail -9 || FAILED=1
+  pwsh -NoProfile -File tests/powershell/Sync-SqlMedia.Mock.ps1 -Script "$ROOT/roles/sql_media/files/Sync-SqlMedia.ps1" | grep -v "^What if" | tail -12 || FAILED=1
   for f in roles/*/files/*.ps1 lab/host/*.ps1 lab/windows/*.ps1; do
     pwsh -NoProfile -Command "\$e=\$null; [void][System.Management.Automation.Language.Parser]::ParseFile('$ROOT/$f',[ref]\$null,[ref]\$e); if (\$e) { 'PARSE FAIL $f'; \$e | % { \$_.ToString() }; exit 1 }" || FAILED=1
   done

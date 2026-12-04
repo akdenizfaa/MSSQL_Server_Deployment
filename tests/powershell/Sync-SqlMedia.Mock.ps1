@@ -47,7 +47,7 @@ function Invoke-Case ([string]$Name, [hashtable]$Policy, [hashtable]$Expect, [sw
 $r = Invoke-Case 'check mode copies nothing' $base @{ 'MD-002' = 'PASS'; 'MD-006' = 'SKIPPED'; 'MD-007' = 'SKIPPED'; 'MD-008' = 'SKIPPED' } -WhatIf -ExpectChanged $false
 if (Test-Path (Join-Path $stage '2022')) { Write-Host 'FAIL  check mode created files'; $failed++ }
 
-$r = Invoke-Case 'first run copies' $base @{ 'MD-002' = 'PASS'; 'MD-003' = 'PASS'; 'MD-004' = 'PASS'; 'MD-005' = 'PASS'; 'MD-006' = 'PASS'; 'MD-007' = 'PASS'; 'MD-009' = 'PASS'; 'MD-010' = 'FAIL'; 'MD-011' = 'INFO' } -ExpectChanged $true
+$r = Invoke-Case 'first run copies' $base @{ 'MD-002' = 'PASS'; 'MD-003' = 'PASS'; 'MD-004' = 'PASS'; 'MD-005' = 'PASS'; 'MD-006' = 'PASS'; 'MD-007' = 'PASS'; 'MD-009' = 'PASS'; 'MD-010' = 'FAIL'; 'MD-011' = 'WARN' } -ExpectChanged $true
 if (($r.checks | Where-Object id -eq 'MD-006').actual -ne 'copied') { Write-Host 'FAIL  MD-006 not copied'; $failed++ }
 if (Get-ChildItem $stage -Recurse -Filter *.partial) { Write-Host 'FAIL  .partial left behind'; $failed++ }
 
@@ -59,6 +59,11 @@ Invoke-Case 'RTM: no update, no change' $rtm @{ 'MD-004' = 'SKIPPED'; 'MD-006' =
 
 $bad = $base.Clone(); $bad.cu = @{}; $bad.iso = @{ file = 'SQL2022.iso'; sha256 = ('0' * 64) }
 Invoke-Case 'hash mismatch fails' $bad @{ 'MD-007' = 'FAIL' } | Out-Null
+
+$badupd = $base.Clone(); $badupd.cu = $base.cu.Clone(); $badupd.cu.sha256 = ('1' * 64)
+Remove-Item (Join-Path $stage '2022/Updates') -Recurse -Force -ErrorAction SilentlyContinue
+Invoke-Case 'update hash mismatch fails' $badupd @{ 'MD-011' = 'FAIL' } | Out-Null
+if (Test-Path (Join-Path $stage '2022/Updates/2022-CU28/SQLServer2022-KB5125472-x64.exe')) { Write-Host 'FAIL  bad update package left in staging'; $failed++ }
 
 $nohash = $base.Clone(); $nohash.cu = @{}; $nohash.iso = @{ file = 'SQL2022.iso'; sha256 = '' }; $nohash.require_checksum = $false
 Invoke-Case 'no hash -> WARN when not required' $nohash @{ 'MD-007' = 'WARN' } | Out-Null
