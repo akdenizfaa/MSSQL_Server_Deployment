@@ -1,0 +1,24 @@
+{
+  "name": "SQL - 02 Media",
+  "description": "Kurulum medyasını (ISO + seçilen CU) medya paylaşımından hedefe kopyalar ve doğrular. Hedef hostlar 'Limit' alanından seçilir.",
+  "spec": [
+    {
+      "question_name": "SQL Server sürümü",
+      "question_description": "Hazırlanacak medya sürümü.",
+      "variable": "sql_version",
+      "type": "multiplechoice",
+      "required": true,
+      "choices": ["2019", "2022", "2025"],
+      "default": ""
+    },
+    {
+      "question_name": "SQL Server güncellemesi (CU)",
+      "question_description": "latest = sürümün katalogdaki en güncel CU'su. RTM = güncellemesiz. Belirli bir CU seçilirse sürüm öneki seçilen SQL Server sürümüyle aynı olmalı (ör. 2022 -> 2022-CU28).",
+      "variable": "sql_update",
+      "type": "multiplechoice",
+      "required": true,
+      "choices": ["latest", "RTM", "2019-CU32", "2019-CU32-KB5128494", "2019-CU32-KB5132745", "2022-CU27", "2022-CU28", "2025-CU10", "2025-CU11"],
+      "default": "latest"
+    }
+  ]
+}

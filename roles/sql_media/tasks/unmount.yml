@@ -1,0 +1,10 @@
+---
+# ISO'yu dismount eder; bağlı değilse değişiklik yapmaz (idempotent).
+# Girdi: sql_media_iso_local_path
+- name: Dismount ISO if attached
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', 'Mount-SqlMedia.ps1') }}"
+    parameters:
+      IsoPath: "{{ sql_media_iso_local_path }}"
+      Mode: Dismount
+  when: sql_media_iso_local_path | default('') | length > 0

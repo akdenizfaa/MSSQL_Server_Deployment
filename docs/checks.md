@@ -42,3 +42,25 @@ Gereksinimler seçilen `sql_version` (2019 | 2022 | 2025) için `playbooks/group
 | PC-032 | Hedef instance durumu | Aynı ad + aynı major → WARN (idempotency). Aynı ad + farklı major → FAIL (ad çakışması, upgrade kapsam dışı) | İdempotency |
 | PC-033 | Diğer SQL instance'lar | INFO | — |
 | PC-034 | TCP port | Başka süreç veya farklı sürümdeki instance dinliyor → WARN; aynı sürümdeki hedef instance → INFO | Port çakışması |
+
+## Faz 3 – Medya (`sql_media`)
+
+ISO seçimi ortamın `sql_media_iso`'sundan, güncelleme `playbooks/group_vars/all/sql_update_catalog.yml`'den gelir.
+
+| ID | Kontrol | FAIL/WARN koşulu | Neden önemli |
+|---|---|---|---|
+| MD-001 | Medya seçimi (controller) | Sürüm/CU geçersiz, CU başka sürüme ait, paylaşım/ISO tanımsız, kullanıcı adı-şifre eksik → job hedefe bağlanmadan durur | Yanlış CU en ucuz burada yakalanır |
+| MD-002 | Medya paylaşımı erişimi (medya hesabıyla) | Erişilemiyor → FAIL (1219 çoklu bağlantı ayrıca açıklanır) | D-1: double-hop yerine açık salt-okuma hesap |
+| MD-003 | Kaynak ISO paylaşımda | Yok → FAIL | |
+| MD-004 | Kaynak güncelleme paketi paylaşımda | Yok → FAIL; RTM → SKIPPED | `<share>\Updates\<ver>\<file>` |
+| MD-005 | Staging diski boş alan | Kopyalanacak boyut + pay (2 GB) yoksa → FAIL | Yarım kopya ile disk doldurmamak |
+| MD-006 | ISO yerelde | Yoksa kopyalar (`.partial` → doğrulama → ad değişimi); aynı boyut + geçerli hash → `present` | İdempotency |
+| MD-007 | ISO SHA256 | Uyuşmuyor → FAIL ve yerel kopya silinir; inventory'de hash yok → WARN (`sql_media_require_checksum: true` ile FAIL) | Bozuk/yanlış medya |
+| MD-008 | Güncelleme paketi yerelde | MD-006 ile aynı mantık | |
+| MD-009 | Paket imzası | Geçerli değil veya Microsoft Corporation değil → FAIL | Hash'e ek ikinci kontrol |
+| MD-010 | Paket sürümü | Dosya/ürün sürümü katalogdaki build veya file_version değil → FAIL | Yanlış KB dosyası |
+| MD-011 | Paket SHA256 | KB'deki hash ile uyuşmazlık → FAIL; katalogda hash yoksa WARN | Microsoft KB'de yayınlıyor |
+| MD-012 | Artık mount | Önceki çalıştırmadan bağlı kalmışsa dismount → INFO | İptal edilen job temizliği |
+| MD-013 | ISO mount + setup.exe | Mount olmuyor / setup.exe yok → FAIL | |
+| MD-014 | setup.exe major sürümü | Seçilen sürümün major'ı değil (15/16/17) → FAIL | Yanlış ISO tanımı |
+| MD-015 | Kontrol sonrası dismount | Dismount edilemedi → FAIL | ISO bağlı kalmamalı |

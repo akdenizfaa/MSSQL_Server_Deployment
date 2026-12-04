@@ -1,0 +1,22 @@
+---
+# Faz 4 (install) için: hazırlanmış ISO'yu mount eder ve bağlı bırakır.
+# Çağıran taraf mutlaka block/always ile tasks_from: unmount çağırmalıdır.
+# Girdi : sql_media_iso_local_path, sql_media_expected_major
+# Çıktı : sql_media_mount { drive_letter, setup_path, setup_version }
+- name: Mount ISO
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', 'Mount-SqlMedia.ps1') }}"
+    parameters:
+      IsoPath: "{{ sql_media_iso_local_path }}"
+      Mode: Mount
+      ExpectedMajor: "{{ sql_media_expected_major }}"
+  register: sql_media_mount_raw
+
+- name: Fail when mount checks failed
+  ansible.builtin.fail:
+    msg: "{{ sql_media_mount_raw.result.checks | selectattr('status', 'eq', 'FAIL') | map(attribute='actual') | join('; ') }}"
+  when: sql_media_mount_raw.result.checks | selectattr('status', 'eq', 'FAIL') | list | length > 0
+
+- name: Publish mount info
+  ansible.builtin.set_fact:
+    sql_media_mount: "{{ sql_media_mount_raw.result.facts }}"

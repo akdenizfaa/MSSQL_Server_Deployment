@@ -1,0 +1,52 @@
+---
+argument_specs:
+  main:
+    short_description: Medyayı paylaşımdan hedefe kopyalar, SHA256/imza/sürüm doğrular, ISO'yu mount edip kontrol eder.
+    options:
+      sql_media_version:
+        type: str
+        description: 2019 | 2022 | 2025. Zorunlu; tasks içinde matrise karşı doğrulanır.
+      sql_media_update:
+        type: str
+        default: latest
+        description: latest | RTM | <ver>-<ad> (sql_update_catalog)
+      sql_media_share:
+        type: str
+        default: ""
+      sql_media_update_subdir:
+        type: str
+        default: Updates
+      sql_media_iso:
+        type: dict
+        default: {}
+      sql_media_require_checksum:
+        type: bool
+        default: false
+      sql_media_share_username:
+        type: str
+        default: ""
+      sql_media_share_password:
+        type: str
+        default: ""
+        no_log: true
+      sql_media_staging_root:
+        type: str
+        default: 'C:\SQLMedia'
+      sql_media_free_space_margin_gb:
+        type: int
+        default: 2
+  mount:
+    short_description: Hazırlanmış ISO'yu mount eder (Faz 4 kurulum için). Çıktı sql_media_mount.
+    options:
+      sql_media_iso_local_path:
+        type: str
+        required: true
+      sql_media_expected_major:
+        type: int
+        required: true
+  unmount:
+    short_description: ISO'yu dismount eder (idempotent).
+    options:
+      sql_media_iso_local_path:
+        type: str
+        required: true

@@ -1,0 +1,91 @@
+---
+# SQL Server güncelleme (CU / CU+güvenlik) kataloğu - fazlar arası ortak VERİ.
+#
+# Operatör AAP survey'deki "SQL Server güncellemesi" (sql_update) alanından seçer:
+#   latest       -> o sürümün 'latest' kaydı
+#   RTM          -> güncelleme yok (slipstream yapılmaz)
+#   <ver>-<ad>   -> bu dosyadaki belirli kayıt (ör. 2022-CU28). Seçilen kaydın sürümü
+#                   sql_version ile aynı olmalı; değilse job bağlantı kurmadan durur.
+#
+# Adlandırma: CU -> <ver>-CU<n>; CU üzerine güvenlik güncellemesi (her ay yenisi çıkabilir)
+#             -> <ver>-CU<n>-<KB>  (ör. 2019-CU32-KB5132745)
+#
+# Yeni paket geldiğinde: kaydı ekle, 'latest'i güncelle, aap/surveys/02_media.json'daki
+# sql_update seçeneklerine ekle (tests/run_mock_tests.sh ikisinin eşleştiğini kontrol eder),
+# dosyayı medya paylaşımına <sql_media_update_subdir>\<ver>\ altına koy.
+#
+# Paylaşımdaki yol: <sql_media_share>\<sql_media_update_subdir>\<ver>\<file>
+#
+# Alanlar:
+#   kb, build       : Microsoft KB numarası ve ürün build'i (kurulum sonrası SERVERPROPERTY ile doğrulanacak)
+#   file_version    : sqlservr.exe dosya sürümü (KB'deki "file version")
+#   file            : Download Center / Update Catalog paket adı
+#   sha256          : KB sayfasının "File hash information" tablosundaki değer (MD-011).
+#                     Microsoft CU ve güvenlik güncellemesi KB'lerinde bu hash'i yayınlıyor.
+#
+# Kaynak: Microsoft KB sayfaları, doğrulama tarihi 2026-12-04.
+
+sql_update_catalog:
+  "2019":
+    rtm_build: "15.0.2000.5"
+    # SQL Server 2019 için CU32 son CU'dur; sonrasında CU32 tabanlı aylık güvenlik güncellemeleri çıkıyor.
+    # Bunlar tek başına kurulabilir (RTM veya herhangi bir CU üzerine).
+    latest: "2019-CU32-KB5132745"
+    updates:
+      "2019-CU32":
+        kb: "KB5054833"
+        build: "15.0.4430.1"
+        file_version: "2019.150.4430.1"
+        file: "SQLServer2019-KB5054833-x64.exe"
+        released: "2025-02-27"
+        sha256: "864AA01854D124BD907920B26271F9F2ED3F5F82880ADB746DBBC681EF32B371"
+      "2019-CU32-KB5128494":
+        kb: "KB5128494"
+        build: "15.0.4500.2"
+        file_version: "2019.150.4500.2"
+        file: "SQLServer2019-KB5128494-x64.exe"
+        released: "2026-10-13"
+        sha256: "3C85C6D982D06EDC70E312934CCD3413386000359E180BFD63901F4256C44E04"
+      "2019-CU32-KB5132745":
+        kb: "KB5132745"
+        build: "15.0.4510.2"
+        file_version: "2019.150.4510.2"
+        file: "SQLServer2019-KB5132745-x64.exe"
+        released: "2026-11-10"
+        sha256: "98B54010BF5C4AE694DAEC974CEB4A02AC806889E1AF88DBD1014A1622C2B0E2"
+  "2022":
+    rtm_build: "16.0.1000.6"
+    latest: "2022-CU28"
+    updates:
+      "2022-CU27":
+        kb: "KB5104824"
+        build: "16.0.4295.3"
+        file_version: "2022.160.4295.3"
+        file: "SQLServer2022-KB5104824-x64.exe"
+        released: "2026-09-15"
+        sha256: "675E3CEDD6C7A3D0FFBE713E46E54A86A92AF7B96CA4A6BEB987AE99C79B96F5"
+      "2022-CU28":
+        kb: "KB5125472"
+        build: "16.0.4325.4"
+        file_version: "2022.160.4325.4"
+        file: "SQLServer2022-KB5125472-x64.exe"
+        released: "2026-11-12"
+        sha256: "0C0FDE7858B349B476D2B667F399E707A67235F1C4AEDFD68564C3534192F686"
+  "2025":
+    rtm_build: "17.0.1000.7"
+    latest: "2025-CU11"
+    updates:
+      "2025-CU10":
+        kb: "KB5125471"
+        build: "17.0.5035.5"
+        file_version: "2025.170.5035.5"
+        file: "SQLServer2025-KB5125471-x64.exe"
+        released: "2026-10-22"
+        sha256: "EBDC3024C76023CE599D3FDF3174A1FC8FF2958EE7009A7655274CE263644B85"
+      "2025-CU11":
+        kb: "KB5129223"
+        build: "17.0.5065.9"
+        file_version: "2025.170.5065.9"
+        file: "SQLServer2025-KB5129223-x64.exe"
+        released: "2026-11-12"
+        sha256: "7BA23981F036D7E57ECB57EFC9C4C8F09CC53BC93D0949DEC057DF8C34EF9EB6"

@@ -1,0 +1,36 @@
+---
+# Ortak değişkenler inventory group_vars / survey'den gelir; rol kendi önekli adlarına eşler.
+
+# ZORUNLU: 2019 | 2022 | 2025 (default yok)
+sql_media_version: "{{ sql_version | default('') | string }}"
+
+# latest | RTM | <ver>-<ad>  (playbooks/group_vars/all/sql_update_catalog.yml)
+# DEFAULT 'latest': survey boş bırakılırsa o sürümün en güncel katalog kaydı.
+sql_media_update: "{{ sql_update | default('latest') | string }}"
+
+# Medya paylaşımı (UNC). Ortam group_vars'ında tanımlanır (IR-1). Boşsa rol durur.
+sql_media_share: ""
+# Paylaşım içi yerleşim: ISO'lar kökte (sql_media_iso), güncellemeler <subdir>\<ver>\
+sql_media_update_subdir: "Updates"
+
+# Sürüm başına ISO tanımı (ortama özel: lisanslı Enterprise / Developer / Evaluation medyası farklıdır)
+#   sql_media_iso:
+#     "2022": { file: "SQLServer2022-x64-ENU.iso", sha256: "<64 hex>" }
+sql_media_iso: {}
+
+# true  -> ISO için sha256 tanımlı değilse FAIL (UAT/PROD)
+# false -> WARN + hesaplanan hash raporlanır (inventory'ye eklemek için)
+sql_media_require_checksum: false
+
+# D-1: ayrı salt-okuma medya hesabı. AAP'te "SQL Media Share" credential'ından enjekte edilir
+# (aap/credential_types/sql_media_share.yml). İkisi de boşsa WinRM oturum kimliği kullanılır
+# (sadece Kerberos delegasyonu açıksa çalışır).
+sql_media_share_username: ""
+sql_media_share_password: ""
+
+# ASSUMPTION/DEFAULT: hedefte yerel staging C:\SQLMedia
+# Neden: D/L/T veri diskleridir (standart); binaries zaten C:'ye kurulur ve precheck C:'de
+# boş alan kontrol ediyor. Medya kurulum sonrası Faz 4'te temizlenebilir.
+sql_media_staging_root: 'C:\SQLMedia'
+# Kopyalama öncesi staging diskinde (ISO + güncelleme boyutuna ek) bırakılacak pay
+sql_media_free_space_margin_gb: 2

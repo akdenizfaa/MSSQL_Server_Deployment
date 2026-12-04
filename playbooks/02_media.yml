@@ -1,0 +1,81 @@
+---
+# PHASE 3 - Offline kurulum medyası hazırlığı.
+# Hedefte yaptığı değişiklik: <sql_media_staging_root>\<ver>\ altına ISO (+ seçilen güncelleme) kopyalar.
+# ISO doğrulama için mount edilir ve her durumda dismount edilir. SQL Server kurulmaz.
+#
+# AAP : Job Template "SQL - 02 Media"  (survey: aap/surveys/02_media.json,
+#       credential: Machine + "SQL Media Share" -> aap/credential_types/sql_media_share.yml)
+# CLI : ansible-playbook -i inventories/<env>/hosts.yml playbooks/02_media.yml --limit <host> \
+#         -e sql_version=2022 -e sql_update=latest -e @<media-credential-vars-file>
+# LAB : lab/controller/run.sh 02 -e sql_version=2025 -e sql_update=RTM
+
+- name: Initialize
+  ansible.builtin.import_playbook: _init_execution.yml
+
+- name: SQL Server - media preparation
+  hosts: sql_targets
+  gather_facts: false
+  tasks:
+    - name: Connection and media
+      block:
+        - name: Establish and verify connection
+          ansible.builtin.include_role:
+            name: sql_connection
+
+        - name: Stage and verify media
+          ansible.builtin.include_role:
+            name: sql_media
+      rescue:
+        - name: Record failure point
+          ansible.builtin.set_fact:
+            sql_host_failed_at: "{{ ansible_failed_task.name | default('unknown') }}"
+
+- name: Publish summary
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Build per-host summary
+      ansible.builtin.set_fact:
+        sql_media_summary: >-
+          {{ sql_media_summary | default({}) | combine({
+               item: {
+                 'connection': (hostvars[item].sql_connection_result | default({})).status | default('FAILED'),
+                 'media': (hostvars[item].sql_media_result | default({})).status | default('NOT_RUN'),
+                 'failed_at': hostvars[item].sql_host_failed_at | default(''),
+                 'version': (hostvars[item].sql_media_result | default({})).version | default(''),
+                 'cu': (hostvars[item].sql_media_result | default({})).cu | default({}),
+                 'iso_local_path': (hostvars[item].sql_media_result | default({})).iso_local_path | default(''),
+                 'update_local_dir': (hostvars[item].sql_media_result | default({})).update_local_dir | default(''),
+                 'counts': (hostvars[item].sql_media_result | default({})).counts | default({}),
+                 'checks': (hostvars[item].sql_media_result | default({})).checks | default([])
+               }
+             }) }}
+      loop: "{{ groups['sql_targets'] | default([]) }}"
+      when: hostvars[item].sql_connection_result is defined or hostvars[item].sql_host_failed_at is defined
+      loop_control:
+        label: "{{ item }}"
+
+    - name: Publish AAP artifact
+      ansible.builtin.set_stats:
+        data:
+          sql_execution_id: "{{ sql_execution_id }}"
+          sql_media_summary: "{{ sql_media_summary | default({}) }}"
+        per_host: false
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg: |
+          execution_id: {{ sql_execution_id }}
+          {% for h, r in (sql_media_summary | default({})).items() %}
+          {{ '%-40s connection=%-8s media=%-21s %s %s %s' | format(h, r.connection, r.media, r.version, r.cu.id | default(''), r.failed_at) }}
+          {% endfor %}
+
+    - name: Fail job when any host has no usable media
+      ansible.builtin.fail:
+        msg: "Medyası hazır olmayan hostlar: {{ sql_media_not_ready | join(', ') }}"
+      vars:
+        sql_media_not_ready: >-
+          {{ sql_media_summary | default({}) | dict2items
+             | rejectattr('value.failed_at', 'eq', '') | map(attribute='key') | list }}
+      when: sql_media_not_ready | length > 0

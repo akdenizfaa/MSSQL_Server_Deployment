@@ -1,0 +1,27 @@
+---
+# AAP custom credential type: "SQL Media Share"  (karar D-1: ayrı salt-okuma medya hesabı)
+# Oluşturma: Automation Execution -> Infrastructure -> Credential Types -> Create
+#   Input configuration    = aşağıdaki 'inputs'
+#   Injector configuration = aşağıdaki 'injectors'
+# Sonra bu tipte bir credential oluşturup "SQL - 02 Media" (ve Faz 4 install) job template'ine
+# Machine credential'ın YANINA ekleyin.
+#
+# Neden survey değil credential: şifre AAP'te şifreli saklanır, job çıktısına ve
+# extra_vars'a düşmez, RBAC ile kimin kullanabileceği yönetilir.
+inputs:
+  fields:
+    - id: username
+      type: string
+      label: Kullanıcı adı
+      help_text: "Salt-okuma medya hesabı. Domain: DOMAIN\\kullanici. Workgroup dosya sunucusu: SUNUCU\\kullanici"
+    - id: password
+      type: string
+      label: Şifre
+      secret: true
+  required:
+    - username
+    - password
+injectors:
+  extra_vars:
+    sql_media_share_username: "{{ username }}"
+    sql_media_share_password: "{{ password }}"
