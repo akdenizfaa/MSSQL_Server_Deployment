@@ -228,8 +228,11 @@ Invoke-Section 'PC-030' 'Pending reboot' {
         $tid = if ($names) { $names.($policy.instance_name) } else { $null }
         $tver = if ($tid) { (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\$tid\Setup" -ErrorAction SilentlyContinue).PatchLevel } else { $null }
         $sameInstalled = $tver -and [int](([string]$tver).Split('.')[0]) -eq [int]$policy.target_major
-        $st = if ($policy.fail_on_pending_reboot -and -not $sameInstalled) { 'FAIL' } else { 'WARN' }
-        Add-Check 'PC-030' 'Pending reboot' $st 'none' ($reasons -join ',') $(if ($sameInstalled) {
+        $handled = (-not $sameInstalled) -and [bool]$policy.reboot_handled_by_install
+        $st = if ($handled) { 'INFO' } elseif ($policy.fail_on_pending_reboot -and -not $sameInstalled) { 'FAIL' } else { 'WARN' }
+        Add-Check 'PC-030' 'Pending reboot' $st 'none' ($reasons -join ',') $(if ($handled) {
+                'Bekleyen reboot var; instance henüz kurulu değil, kurulum adımı setup''tan ÖNCE sunucuyu yeniden başlatacak.'
+            } elseif ($sameInstalled) {
                 'Bekleyen reboot var; hedef instance zaten kurulu olduğu için kurulum engellenmez. Otomasyon çalışan sunucuyu yeniden BAŞLATMAZ, planlı reboot gerekir.'
             } else {
                 'Bekleyen reboot var; SQL setup RebootRequiredCheck kuralında durur. Otomasyon reboot YAPMAZ, planlı reboot gerekir.'

@@ -35,6 +35,10 @@ argument_specs:
       sql_precheck_fail_on_pending_reboot:
         type: bool
         default: true
+      sql_precheck_reboot_handled_by_install:
+        type: bool
+        default: false
+        description: 03_install - kurulum öncesi reboot install adımında yapılır; PC-030 INFO.
       sql_precheck_allow_domain_controller:
         type: bool
         default: false

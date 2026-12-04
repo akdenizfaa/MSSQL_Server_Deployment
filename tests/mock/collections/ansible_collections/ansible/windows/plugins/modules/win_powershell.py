@@ -60,7 +60,8 @@ elif 'NetIsServiceAccount' in s:
                      C('IN-006', 'Sysadmin accounts resolve', 'PASS', ', '.join(pol['sysadmins']), 'ok'),
                      C('IN-007', 'Instance', 'INFO' if action == 'skip' else 'PASS', 'not installed', action),
                      C('IN-008', 'Data/log/tempdb drives', 'PASS', 'D,L,T', 'present')],
-             facts=dict(action=action, installed_version='16.0.4325.4' if action == 'skip' else ''), policy_seen=pol)
+             facts=dict(action=action, installed_version='16.0.4325.4' if action == 'skip' else '',
+                        pending_reboot=['CBS'] if fx == 'pending' else []), policy_seen=pol)
 elif 'SQLSYSADMINACCOUNTS' in s:
     # roles/sql_install/files/Invoke-SqlSetup.ps1
     pol = json.loads(m.params['parameters']['PolicyJson'])

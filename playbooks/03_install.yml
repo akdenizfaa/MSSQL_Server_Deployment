@@ -24,6 +24,9 @@
         - name: Run precheck
           ansible.builtin.include_role:
             name: sql_precheck
+          vars:
+            # Kurulum adımı gerekirse setup'tan önce yeniden başlatır -> PC-030 durdurmaz (INFO)
+            sql_precheck_reboot_handled_by_install: "{{ sql_install_reboot_allowed | default(true) }}"
 
         - name: Stage and verify media
           ansible.builtin.include_role:

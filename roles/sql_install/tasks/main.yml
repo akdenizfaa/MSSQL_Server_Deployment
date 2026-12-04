@@ -30,9 +30,30 @@
     sql_install_checks: "{{ sql_install_checks + sql_install_target.result.checks }}"
     sql_install_action: "{{ sql_install_target.result.facts.action }}"
 
+- name: Pending reboot without permission to restart (IN-009)
+  ansible.builtin.set_fact:
+    sql_install_checks: >-
+      {{ sql_install_checks | rejectattr('id', 'eq', 'IN-009') | list
+         + [{'id': 'IN-009', 'name': 'Pending reboot before setup', 'status': 'FAIL', 'expected': 'none',
+             'actual': sql_install_target.result.facts.pending_reboot | join(','),
+             'message': 'sql_install_reboot_allowed=false: setup bekleyen reboot ile çalışmaz, planlı reboot gerekir.'}] }}
+  when:
+    - sql_install_action == 'install'
+    - sql_install_target.result.facts.pending_reboot | default([]) | length > 0
+    - not (sql_install_reboot_allowed | bool)
+
 - name: Stop before setup when target checks failed
   ansible.builtin.include_tasks: report.yml
   when: sql_install_checks | selectattr('status', 'eq', 'FAIL') | list | length > 0
+
+- name: Restart before setup when Windows has pending operations (new server only)
+  ansible.windows.win_reboot:
+    reboot_timeout: 1800
+    msg: "Pending restart before SQL Server setup (Ansible sql_install)"
+  when:
+    - sql_install_action == 'install'
+    - sql_install_target.result.facts.pending_reboot | default([]) | length > 0
+    - sql_install_reboot_allowed | bool
 
 - name: Install
   when: sql_install_action == 'install'

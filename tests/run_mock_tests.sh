@@ -71,6 +71,8 @@ run_case inst_2019_rtm     good      "-e sql_version=2019 -e sql_update=RTM $PW 
 run_case inst_already      installed "-e sql_version=2022 $PW $SA"                              0 $I
 run_case inst_reboot       reboot    "-e sql_version=2025 $PW $SA"                              0 $I
 run_case inst_cleanup      good      "-e sql_version=2025 -e sql_media_cleanup_after_install=true $PW $SA" 0 $I
+run_case inst_pending       pending   "-e sql_version=2025 $PW $SA"                              0 $I
+run_case inst_pending_noreb pending   "-e sql_version=2025 -e sql_install_reboot_allowed=false $PW $SA" 2 $I
 run_case inst_bad_coll     good      "-e sql_version=2025 -e sql_collation=Turkish-CI $PW $SA"   2 $I
 run_case inst_weak_pw      good      "-e sql_version=2025 $PW -e sql_sa_password=short"          2 $I
 run_case inst_no_pw        good      "-e sql_version=2025 $PW"                                  2 $I
@@ -86,6 +88,8 @@ chk inst_2025       "CORP.GT_SQLTeam, CORP.svc_ansible"      "sysadmin = DBA gru
 chk inst_2025       "sa -> maximus"                          "sa -> maximus"
 chk inst_already    "install=PASSED[A-Z_]* *skip" "aynı sürüm kurulu -> setup atlandı"
 chk inst_reboot     "Restart when setup requires it"          "3010 -> reboot"
+if grep -A1 "Restart before setup when Windows has pending operations" /tmp/mock_inst_pending.log | grep -q "^changed"; then echo "PASS  inst_pending: kurulum öncesi bekleyen reboot -> reboot"; else echo "FAIL  inst_pending: reboot yok"; FAILED=1; fi
+chk inst_pending_noreb "sql_install_reboot_allowed=false"      "reboot izni yoksa setup'tan önce durur"
 chk inst_cleanup    "IN-120"                                  "prod medya temizliği"
 chk inst_setup_fail "Dismount ISO"                            "setup hata verse de ISO dismount"
 chk inst_long_gmsa  "en fazla 15 karakter"                    "gMSA adı > 15 karakter"

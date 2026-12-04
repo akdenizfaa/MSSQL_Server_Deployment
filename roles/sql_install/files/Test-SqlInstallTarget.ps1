@@ -89,5 +89,21 @@ if ($missing) {
     Add-Check 'IN-008' 'Data/log/tempdb drives' 'PASS' ($drives -join ',') 'present'
 }
 
+# ---- IN-009: pending reboot before setup ----------------------------------------------------
+$pend = @()
+if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') { $pend += 'CBS' }
+if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') { $pend += 'WindowsUpdate' }
+if ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue).PendingFileRenameOperations) { $pend += 'PendingFileRename' }
+$uev = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Updates' -Name UpdateExeVolatile -ErrorAction SilentlyContinue).UpdateExeVolatile
+if ($uev -and [int]$uev -ne 0) { $pend += 'UpdateExeVolatile' }
+$facts.pending_reboot = $pend
+if (-not $pend) {
+    Add-Check 'IN-009' 'Pending reboot before setup' 'PASS' 'none' 'none'
+} elseif ($facts.action -eq 'install') {
+    Add-Check 'IN-009' 'Pending reboot before setup' 'INFO' 'none' ($pend -join ',') 'Setup''tan önce yeniden başlatılacak (sql_install_reboot_allowed).'
+} else {
+    Add-Check 'IN-009' 'Pending reboot before setup' 'WARN' 'none' ($pend -join ',') 'Instance kurulu, setup çalışmayacak. Çalışan sunucu otomasyonca yeniden başlatılmaz; planlı reboot gerekir.'
+}
+
 $Ansible.Changed = $false
 $Ansible.Result = @{ checks = @($checks); facts = $facts }
