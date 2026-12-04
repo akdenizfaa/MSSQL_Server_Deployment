@@ -43,12 +43,12 @@ sql_install_pid: {}
 # Kurulum sonrası SERVERPROPERTY('Edition') bunu içermeli (boş = kontrol yok)
 sql_install_expected_edition: ""
 
-# Karar (2026-12-05): Database Engine ve SSIS servisleri "Automatic (Delayed Start)".
+# Karar (2026-12-05): Database Engine, SQL Agent ve SSIS servisleri "Automatic (Delayed Start)".
 # Neden: lab'de (2019, gMSA) reboot sonrası engine kendiliğinden başlamadı; gecikmeli başlatma servisi
 # ağ/domain hazır olduktan sonra çalıştırır (gMSA şifresi AD'den alınabilsin).
-# Değerler: engine | agent | is.  NOT: Agent, engine'e bağımlıdır. Agent normal Automatic kalırsa açılışta
-# önce başlar ve engine'i bağımlılık olarak HEMEN başlatır; bu, engine'deki gecikmeyi etkisiz bırakabilir.
-sql_install_delayed_start: [engine, is]
+# Değerler: engine | agent | is. Agent da gecikmeli: Agent engine'e bağımlıdır; normal Automatic kalsaydı
+# açılışta önce başlar ve engine'i bağımlılık olarak HEMEN başlatırdı (engine'deki gecikme etkisiz kalırdı).
+sql_install_delayed_start: [engine, agent, is]
 
 # setup "yeniden başlatma gerekli" (3010) dönerse sunucu yeniden başlatılsın mı
 # DEFAULT: true. Neden: yeni kurulan, henüz kullanılmayan sunucu; yarım kalmış kurulum riskini kapatır.
