@@ -125,6 +125,15 @@ try {
         if ($folder) { $facts.log_folder = $folder.FullName }
     }
     if ($code -eq 3010) { $facts.reboot_required = $true }
+    # Setup 0 dönse de (ör. CU slipstream) Windows bekleyen dosya işlemleri bırakabilir.
+    # Precheck (PC-030) kurulum öncesi reboot beklemediğini doğruladığı için bunlar setup'tan gelir.
+    $pend = @()
+    if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') { $pend += 'CBS' }
+    if ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue).PendingFileRenameOperations) { $pend += 'PendingFileRename' }
+    $uev = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Updates' -Name UpdateExeVolatile -ErrorAction SilentlyContinue).UpdateExeVolatile
+    if ($uev -and [int]$uev -ne 0) { $pend += 'UpdateExeVolatile' }
+    $facts.pending_reboot = $pend
+    if ($pend) { $facts.reboot_required = $true }
     $facts.final_result = $final
 
     $ok = $code -in 0, 3010
@@ -132,7 +141,8 @@ try {
         $(if (-not $ok) { ("Setup başarısız: {0} {1} {2} Ayrıntı: {3}\Detail.txt" -f $facts.exit_message, $facts.exception,
             $(if ($facts.failed_rules) { "Kural(lar): $($facts.failed_rules -join ',')." } else { '' }), $facts.log_folder) } else { '' })
     Add-Check 'IN-011' 'Setup final result' $(if ($final -match '^Passed') { 'PASS' } elseif ($final) { 'FAIL' } else { 'WARN' }) 'Passed' $(if ($final) { $final } else { 'Summary.txt not found' })
-    Add-Check 'IN-012' 'Restart required' $(if ($facts.reboot_required) { 'INFO' } else { 'PASS' }) 'no' $(if ($facts.reboot_required) { 'yes' } else { 'no' })
+    Add-Check 'IN-012' 'Restart required' $(if ($facts.reboot_required) { 'INFO' } else { 'PASS' }) 'no' `
+        $(if ($facts.reboot_required) { "yes (exit $code; pending: $($pend -join ',') )" } else { 'no' })
 }
 finally {
     $Ansible.Changed = $state.changed
