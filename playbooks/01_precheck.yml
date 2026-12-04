@@ -3,7 +3,7 @@
 # Önce bağlantı katmanı çalışır (transport tespiti için zorunlu), sonra precheck.
 #
 # AAP     : Job Template "SQL - 01 Precheck" (survey: aap/surveys/01_precheck.json)
-# CLI     : ansible-playbook -i inventories/dev/hosts.yml playbooks/01_precheck.yml --limit <host> \
+# CLI     : ansible-playbook -i inventories/<domain>/nonprod/hosts.yml playbooks/01_precheck.yml --limit <host> \
 #             -e ansible_user=user@CORP.EXAMPLE.COM -e ansible_password=...
 
 - name: Initialize

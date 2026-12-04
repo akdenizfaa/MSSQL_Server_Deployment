@@ -1,0 +1,29 @@
+---
+# Bu dosyada yalnızca DOMAIN'e ve ORTAMA özgü değerler var.
+# Ortak default'lar: playbooks/group_vars/all/sql_defaults.yml
+
+# ---- Ortam / domain kimliği ----------------------------------------------
+sql_environment: "PROD"
+# Domain NetBIOS adı (SQL login'leri DOMAIN\ad biçiminde yazılır)
+sql_domain_netbios: "CORP"   # IR-16: gerçek domain listesi
+
+# PROD: WARN sonuçları da kurulumu durdurur (ör. 64 KB olmayan allocation unit).
+sql_precheck_fail_on_warning: true
+
+# ---- Phase 4: servis hesabı ve sysadmin --------------------------------
+# Domain başına iki gMSA: nonprod -> srv_T<DOM>SQLGMSA, prod -> srv_P<DOM>SQLGMSA.
+# Ad en fazla 15 karakter; DOM 3 karakteri aşıyorsa 'SQL' çıkarılır: srv_P<DOM>GMSA.
+# Otomasyon hesabı OLUŞTURMAZ, sadece doğrular (bir defalık iş; liste dışarıdan gelir).
+sql_service_gmsa: "srv_PCorSQLGMSA"   # örnek, IR-16
+# Domain DBA ekibinin güvenlik grubu -> sysadmin
+sql_dba_group: "GT_SQLTeam"
+
+# ---- Phase 3: kurulum medyası -------------------------------------------
+# IR-1: medya paylaşımı (\\dosya-sunucusu\paylaşım). Boşken 02_media durur.
+sql_media_share: ""
+# Medya hesabı burada TUTULMAZ: AAP "SQL Media Share" credential'ı.
+sql_media_iso: {}
+#   "2022": { file: "SQLServer2022-x64-ENU-Ent.iso", sha256: "<64 hex>" }
+sql_media_require_checksum: true
+# Kurulum başarılıysa C:\SQLMedia silinsin mi (karar: prod evet, nonprod hayır)
+sql_media_cleanup_after_install: true

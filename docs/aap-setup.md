@@ -64,7 +64,7 @@ Collection'ların proje sync'te inmesi için organizasyona bir **Ansible Galaxy 
 ## 4. Project ve Inventory
 
 - **Project:** bu Git repository'si. Source Control Branch = `main` (onaylanmış fazlar).
-- **Inventory:** her ortam için ayrı inventory. Source = *Sourced from a Project*, dosya = `inventories/<env>/hosts.yml`. Yanındaki `group_vars/sql_targets.yml` otomatik yüklenir.
+- **Inventory:** domain başına iki inventory (`nonprod`, `prod`). Source = *Sourced from a Project*, dosya = `inventories/<domain>/<nonprod|prod>/hosts.yml`. Yeni domain: `inventories/_template/` kopyalanır. Yanındaki `group_vars/sql_targets.yml` otomatik yüklenir.
 - `playbooks/group_vars/all/sql_version_matrix.yml` playbook'un yanında olduğu için her job'da otomatik yüklenir.
 
 ## 5. Job Template'ler

@@ -41,7 +41,7 @@ Veri: `playbooks/group_vars/all/sql_version_matrix.yml`
 ansible.cfg                          # AAP proje kökünde otomatik okunur
 collections/requirements.yml         # AAP proje sync'te otomatik kurulur
 execution-environment.yml            # ansible-builder (AAP ee-minimal + Kerberos)
-inventories/<env>/                   # dev | test | uat | prod
+inventories/<domain>/<nonprod|prod>/ # domain başına 2 inventory (_template: yeni domain şablonu)
 playbooks/                           # 00_, 01_ ... + _init_execution.yml
 playbooks/group_vars/all/            # sürüm matrisi + CU kataloğu (tüm playbook'lara yüklenir)
 roles/sql_common                     # ortak rapor yardımcısı
@@ -60,7 +60,7 @@ docs/
 ```bash
 ansible-galaxy collection install -r collections/requirements.yml
 pip install -r requirements.txt
-ansible-playbook -i inventories/dev/hosts.yml playbooks/01_precheck.yml \
+ansible-playbook -i inventories/<domain>/nonprod/hosts.yml playbooks/01_precheck.yml \
   --limit sqlsrv01.corp.example.com -e sql_version=2022 \
   -e ansible_user=svc_ansible@CORP.EXAMPLE.COM -e ansible_password='***'
 ```

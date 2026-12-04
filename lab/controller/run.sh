@@ -8,9 +8,12 @@
 # The WinRM password of svc_ansible is asked once by --ask-pass (typed by the operator).
 # 02 also asks the media share password (AKDENIZF\svc_sqlmedia). It goes to a mode-600 vars
 # file in /dev/shm (RAM, not disk) that is deleted when the run ends - never on the command line.
+# Inventory: inventories/lab/nonprod (default). LAB_ENV=prod lab/controller/run.sh ... -> inventories/lab/prod
 # Output is also written to lab/logs/<timestamp>-<playbook>.log (git-ignored).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+inv="inventories/lab/${LAB_ENV:-nonprod}/hosts.yml"
+[ -f "${inv}" ] || { echo "no inventory: ${inv}"; exit 2; }
 
 git pull --ff-only --quiet || echo "WARN: git pull failed, running local copy"
 
@@ -35,6 +38,6 @@ fi
 
 mkdir -p lab/logs
 log="lab/logs/$(date +%Y%m%d-%H%M%S)-$(basename "${pb}" .yml).log"
-echo "commit: $(git rev-parse --short HEAD)  playbook: ${pb}  log: ${log}"
-ANSIBLE_FORCE_COLOR=0 ansible-playbook -i inventories/lab/hosts.yml "${pb}" --ask-pass "${extra[@]}" "$@" 2>&1 | tee "${log}"
+echo "commit: $(git rev-parse --short HEAD)  inventory: ${inv}  playbook: ${pb}  log: ${log}"
+ANSIBLE_FORCE_COLOR=0 ansible-playbook -i "${inv}" "${pb}" --ask-pass "${extra[@]}" "$@" 2>&1 | tee "${log}"
 exit "${PIPESTATUS[0]}"
